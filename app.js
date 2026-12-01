@@ -59,6 +59,24 @@ const GROESSE = {"0.375":"0,375 l","0.5":"0,5 l","0.75":"0,75 l","1.5":"1,5 l (M
 const groesse = w => GROESSE[String(w.groesse ?? 0.75)] || (String(w.groesse).replace(".",",")+" l");
 const PERLAGE = {still:"Still", perlend:"Perlend", schaumend:"Schäumend"};
 const perlage = w => w.perlage || (w.art==="schaum" ? "schaumend" : "still");
+/* Flaschenform: Durchmesser in cm (liegend = benötigte Fachhöhe). Werte sind typische Maße, je Wein änderbar. */
+const FORMEN = {bordeaux:{l:"Bordeaux (schlank)",d:7.6}, schlegel:{l:"Schlegel (Riesling)",d:7.6}, burgund:{l:"Burgund / Barolo (bauchig)",d:8.6}, sekt:{l:"Sekt / Champagner",d:9.2}, magnum:{l:"Magnum 1,5 l",d:10.5}, halb:{l:"Halbe Flasche",d:6.6}};
+const BURGUND = ["pinot noir","spatburgunder","chardonnay","nebbiolo","barolo","barbaresco","gamay","syrah","grenache","garnacha","viognier","chablis","bourgogne","bourgueil","rhone"];
+const SCHLEGEL = ["riesling","gewurztraminer","gewurz","muller thurgau","rivaner","elsass","alsace","mosel"];
+function formGeraten(w){
+  const g=Number(w.groesse??0.75); if(g>=1.5) return "magnum"; if(g<=0.5) return "halb";
+  if(w.art==="schaum"||perlage(w)==="schaumend") return "sekt";
+  const t=" "+norm([w.rebsorte,w.region,w.name].join(" "))+" ";
+  if(w.art!=="rose" && BURGUND.some(k=>t.includes(" "+k))) return "burgund";
+  if(SCHLEGEL.some(k=>t.includes(" "+k))) return "schlegel";
+  return "bordeaux";
+}
+const form = w => FORMEN[w?.form] ? w.form : formGeraten(w||{});
+const durchmesser = w => FORMEN[form(w)].d;
+const cm = n => String(n).replace(".",",")+" cm";
+const passtIns = (w, fach) => !fach?.hoehe || durchmesser(w) <= fach.hoehe;
+/* Lichte Höhen im Weinkühlschrank, von Mika gemessen (01.12.2026); werden einmalig übernommen, wenn noch keine eingetragen sind */
+const HOEHEN_K = {1:10,2:8,3:8,4:8,5:10,6:11,7:8,8:8,9:8,10:21};
 const stars = n => n ? "★".repeat(n)+"☆".repeat(5-n) : "";
 const YEAR = new Date().getFullYear();
 function reife(w){
@@ -153,10 +171,24 @@ function slotBtn(o, fach, p, ersatz){
   const f = occupant(o.id, fach.nr, p) || ersatz?.[p];
   const label = (o.id+"-"+fach.nr+"-"+p);
   if (f){ const w = wein(f);
-    return h("button",{class:"slot "+w.art,title:label+": "+w.name+" "+jg(w),"aria-label":label+": "+w.name+" "+jg(w),onclick:()=>S.placing?toast("Dieser Platz ist belegt."):openSheet(f.id)}); }
-  return h("button",{class:"slot frei",title:label+" frei","aria-label":label+" frei",onclick:()=>S.placing?place(o.id,fach.nr,p):null});
+    const eng=!passtIns(w,fach);
+    return h("button",{class:"slot "+w.art+(eng?" eng":""),title:label+": "+w.name+" "+jg(w)+(eng?" (Fach eigentlich zu niedrig)":""),"aria-label":label+": "+w.name+" "+jg(w),onclick:()=>S.placing?toast("Dieser Platz ist belegt."):openSheet(f.id)}); }
+  const zuKlein = S.placing && !passtIns(wein(S.flaschen[S.placing]||{}),fach);
+  return h("button",{class:"slot frei"+(zuKlein?" zuklein":""),title:label+" frei"+(zuKlein?" (zu niedrig für diese Flasche)":""),"aria-label":label+" frei",onclick:()=>S.placing?place(o.id,fach.nr,p):null});
 }
 
+function openHoehe(o, fach){
+  const inp=h("input",{type:"number",inputmode:"decimal",step:"0.5",min:"4",max:"60",value:fach.hoehe??"",style:"width:6em;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font-size:16px"});
+  const close=modal("Höhe von "+o.id+"-"+fach.nr,
+    h("p",{class:"muted",style:"margin:0"},"Wie viel Platz ist in diesem Fach nach oben? Die Flaschen liegen, also zählt ihr Durchmesser: schlanke Bordeaux-Flaschen etwa 7,6 cm, bauchige Burgunder- und Barolo-Flaschen etwa 8,6 cm, Sekt und Champagner etwa 9,2 cm."),
+    h("div",{class:"toolbar",style:"align-items:center"},inp,h("span",{},"cm")),
+    h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{
+      const v=Number(String(inp.value).replace(",","."))||null;
+      const faecher=o.faecher.map(x=>x.nr===fach.nr?{...x,hoehe:v}:x);
+      await db.doc("orte/"+o.id).update({faecher}); close(); toast("Gespeichert");
+    }},"Speichern"),h("button",{class:"btn",onclick:()=>close()},"Abbrechen")));
+  inp.focus();
+}
 function renderFach(o, fach){
   let loose = imLager().filter(f=>f.ort===o.id&&f.fach===fach.nr&&!f.platz);
   // Flaschen ohne genauen Platz füllen (nur in der Anzeige) die freien Kreise des Fachs, damit das Fach so aussieht wie es ist
@@ -175,14 +207,14 @@ function renderFach(o, fach){
     if (vorne.length) rows.push(h("div",{class:"slots"},h("span",{class:"lbl"},"V"),vorne.map(p=>slotBtn(o,fach,p,ersatz))));
   } else rows.push(h("div",{class:"slots"},fach.plaetze.map(p=>slotBtn(o,fach,p,ersatz))));
   return h("div",{class:"fach"},
-    h("div",{class:"fach-head"},h("span",{class:"code"},o.id+"-"+fach.nr),
+    h("div",{class:"fach-head"},h("span",{},h("span",{class:"code"},o.id+"-"+fach.nr),(fach.hoehe||o.typ==="kuehlschrank")?h("button",{class:"hoehe",title:"Lichte Höhe ändern",onclick:()=>openHoehe(o,fach)},fach.hoehe?cm(fach.hoehe):"Höhe?"):null),
       S.placing ? h("button",{class:"btn small",onclick:()=>place(o.id,fach.nr,null)},"ins Fach") : h("span",{class:"muted"},belegt+"/"+fach.plaetze.length)),
     rows,
     loose.length ? h("div",{class:"loose"},loose.map(f=>{const w=wein(f);return h("button",{class:"chip",onclick:()=>openSheet(f.id)},h("i",{class:"c-"+w.art}),h("span",{},w.name+" "+jg(w)));})) : null);
 }
 
 function renderLager(v){
-  v.append(h("div",{class:"legend"},Object.entries(ART).map(([k,l])=>h("span",{},h("i",{class:"dot c-"+k}),l)),h("span",{},"Gestrichelt = frei. Flaschen ohne festen Platz stehen als Chip unter dem Fach.")));
+  v.append(h("div",{class:"legend"},Object.entries(ART).map(([k,l])=>h("span",{},h("i",{class:"dot c-"+k}),l)),h("span",{},"Gestrichelt = frei. Neben dem Fach steht seine lichte Höhe, zum Ändern antippen.")));
   const box = h("div",{style:"display:flex;flex-direction:column;gap:16px;margin-top:12px"});
   for (const o of ortListe()){
     const cap = o.faecher.reduce((s,f)=>s+f.plaetze.length,0), used = imLager().filter(f=>f.ort===o.id).length;
@@ -318,6 +350,8 @@ function renderGetrunken(v){
 async function place(ort,fach,platz){
   const id = S.placing; if (!id) return;
   if (platz && occupant(ort,fach,platz)){ toast("Dieser Platz ist belegt."); return; }
+  const fo=(S.orte[ort]?.faecher||[]).find(x=>x.nr===fach), w0=wein(S.flaschen[id]||{});
+  if (fo && !passtIns(w0,fo) && !confirm("Das wird eng: Die Flasche ("+FORMEN[form(w0)].l+") braucht etwa "+cm(durchmesser(w0))+", das Fach "+ort+"-"+fach+" hat "+cm(fo.hoehe)+". Trotzdem hier einlagern?")) return;
   S.placing = null;
   try{ await write(id,{ort,fach,platz,status:"eingelagert"}); toast("Eingelagert in "+ort+"-"+fach+(platz?"-"+platz:"")); }catch(e){}
   render();
@@ -362,7 +396,7 @@ function openWine(wid){
     grp(row("Land",w.land,flagge(w.land)?h("span",{class:"flag",style:"margin-left:8px"},flagge(w.land)):null),row("Region",w.region),row("Rebsorte",w.rebsorte)),
     grp(row("Weinart",ART[w.art],h("i",{class:"dot c-"+w.art,style:"margin:0 0 0 8px"})),row("Art",PERLAGE[perlage(w)])),
     grp(row("Trinkbar ab",w.trinkVon?String(w.trinkVon):null,w.geschaetzt?h("span",{class:"est"},"Schätzung"):null),row("Trinkbar bis",w.trinkBis?String(w.trinkBis):null,reife(w)?h("span",{style:"margin-left:8px"},ampel(w)):null),row("Temperatur",w.temperatur),row("Passt zu",w.speisen)),
-    grp(row("Alkohol",w.alkohol!=null&&w.alkohol!==""?String(w.alkohol).replace(".",",")+" %":null),row("Flaschengröße",groesse(w)),row("Gekauft bei",w.haendler),row("Preis",w.preis!=null?eur(w.preis)+(w.preisart?" ("+PREISART[w.preisart]+")":""):null)),
+    grp(row("Alkohol",w.alkohol!=null&&w.alkohol!==""?String(w.alkohol).replace(".",",")+" %":null),row("Flaschengröße",groesse(w)),row("Flaschenform",FORMEN[form(w)].l+" · etwa "+cm(durchmesser(w))),row("Gekauft bei",w.haendler),row("Preis",w.preis!=null?eur(w.preis)+(w.preisart?" ("+PREISART[w.preisart]+")":""):null)),
     w.notiz?h("div",{class:"dgroup"},h("div",{class:"drow",style:"display:block"},h("div",{class:"dl",style:"margin-bottom:4px"},"Notiz"),h("div",{style:"white-space:pre-wrap"},w.notiz))):null,
     lx.length?h("div",{class:"lex"},lx.map(([k,t])=>h("div",{},h("b",{},k.replace(/\b\w/g,c=>c.toUpperCase())+": "),t))):null,
     h("h3",{class:"dsec ok"},"Vorhandene Flaschen ("+da.length+")"),
@@ -426,13 +460,14 @@ function openEdit(wid){
     h("label",{},"Art",h("select",{name:"perlage",id:"e-perlage"},Object.entries(PERLAGE).map(([k,l])=>h("option",{value:k,selected:k===perlage(w)},l)))),
     h("label",{},"Gekauft bei",h("input",{name:"haendler",id:"e-haendler",placeholder:"z. B. Jacques’",value:w.haendler||""})),
     h("label",{},"Alkohol (%)",h("input",{name:"alkohol",id:"e-alkohol",inputmode:"decimal",value:w.alkohol==null?"":String(w.alkohol).replace(".",",")})),
+    h("label",{},"Flaschenform",h("select",{name:"form",id:"e-form"},h("option",{value:""},"automatisch: "+FORMEN[formGeraten(w)].l),Object.entries(FORMEN).map(([k,f])=>h("option",{value:k,selected:k===w.form},f.l+" · "+cm(f.d))))),
     h("label",{},"Flaschengröße",h("select",{name:"groesse",id:"e-groesse"},Object.entries(GROESSE).map(([k,l])=>h("option",{value:k,selected:k===String(w.groesse??0.75)},l)))),
     h("label",{class:"wide"},"Notiz",(()=>{const t=h("textarea",{name:"notiz",id:"e-notiz",placeholder:"z. B. Geschenk von …, wo gekauft, Eindrücke"});t.value=w.notiz||"";return t;})()));
   const close=modal("Wein ändern",h("p",{class:"muted",style:"margin:0"},"Änderungen gelten für alle Flaschen dieses Weins."),form,
     h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{
       const g=k=>form.elements[k].value.trim(); const num=k=>g(k)===""?null:Number(g(k).replace(",","."));
       if(!g("name")){toast("Bitte einen Namen angeben.");return;}
-      const patch={name:g("name"),jahrgang:num("jahrgang"),art:g("art"),rebsorte:g("rebsorte"),land:g("land"),region:g("region"),preis:num("preis"),preisart:g("preisart")||null,trinkVon:num("trinkVon"),trinkBis:num("trinkBis"),temperatur:g("temperatur"),speisen:g("speisen"),perlage:g("perlage"),alkohol:num("alkohol"),groesse:Number(g("groesse"))||0.75,notiz:g("notiz").slice(0,2000),haendler:g("haendler").slice(0,80)};
+      const patch={name:g("name"),jahrgang:num("jahrgang"),art:g("art"),rebsorte:g("rebsorte"),land:g("land"),region:g("region"),preis:num("preis"),preisart:g("preisart")||null,trinkVon:num("trinkVon"),trinkBis:num("trinkBis"),temperatur:g("temperatur"),speisen:g("speisen"),perlage:g("perlage"),alkohol:num("alkohol"),groesse:Number(g("groesse"))||0.75,form:g("form")||null,notiz:g("notiz").slice(0,2000),haendler:g("haendler").slice(0,80)};
       if(patch.trinkVon!==(w.trinkVon??null)||patch.trinkBis!==(w.trinkBis??null)||patch.temperatur!==(w.temperatur||"")) patch.geschaetzt=false;
       try{await db.doc("weine/"+wid).update(patch);close();toast("Gespeichert");}catch(e){toast("Speichern hat nicht geklappt.");}
     }},"Speichern"),h("button",{class:"btn",onclick:()=>close()},"Abbrechen")));
@@ -773,13 +808,19 @@ function renderMehr(v){
 }
 
 /* ---------- data ---------- */
+let hoehenGeprueft=false;
+function hoehenUebernehmen(){
+  if (hoehenGeprueft) return; const k=S.orte.K; if(!k?.faecher) return; hoehenGeprueft=true;
+  if (k.faecher.some(f=>f.hoehe!=null) || k.faecher.length!==10) return;
+  db.doc("orte/K").update({faecher:k.faecher.map(f=>({...f,hoehe:HOEHEN_K[f.nr]??null}))});
+}
 function syncFromStore(){
   const d = Store.data; S.orte=d.orte; S.weine=d.weine; S.flaschen=d.flaschen;
   S.loaded={o:true,w:true,f:true}; S.err=null;
 }
 let rafPending=false;
-Store.subscribe(()=>{ if(rafPending) return; rafPending=true; requestAnimationFrame(()=>{ rafPending=false; syncFromStore(); if(!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select")) render(); else renderStats(); }); });
+Store.subscribe(()=>{ if(rafPending) return; rafPending=true; requestAnimationFrame(()=>{ rafPending=false; syncFromStore(); if (Store.mode==="lokal"||Store.member) hoehenUebernehmen(); if(!document.querySelector(".sheet-bg") && !document.activeElement?.matches?.("input,textarea,select")) render(); else renderStats(); }); });
 (async()=>{
   try{ await Store.init(); }catch(e){ console.error(e); }
-  syncFromStore(); render();
+  syncFromStore(); if (Store.mode==="lokal"||Store.member) hoehenUebernehmen(); render();
 })();
