@@ -186,3 +186,5 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .fl-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
 .fl-row:first-child{border-top:0}
 .fl-n{font-weight:500;overflow-wrap:anywhere}
+.stat-det summary{cursor:pointer;color:var(--accent);font-weight:500;padding:4px 0}
+.stat-mehr{display:flex;flex-direction:column;gap:10px;margin-top:10px}

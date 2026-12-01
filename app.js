@@ -149,8 +149,8 @@ function render(){
   }
 }
 
-function slotBtn(o, fach, p){
-  const f = occupant(o.id, fach.nr, p);
+function slotBtn(o, fach, p, ersatz){
+  const f = occupant(o.id, fach.nr, p) || ersatz?.[p];
   const label = (o.id+"-"+fach.nr+"-"+p);
   if (f){ const w = wein(f);
     return h("button",{class:"slot "+w.art,title:label+": "+w.name+" "+jg(w),"aria-label":label+": "+w.name+" "+jg(w),onclick:()=>S.placing?toast("Dieser Platz ist belegt."):openSheet(f.id)}); }
@@ -158,14 +158,22 @@ function slotBtn(o, fach, p){
 }
 
 function renderFach(o, fach){
-  const loose = imLager().filter(f=>f.ort===o.id&&f.fach===fach.nr&&!f.platz);
+  let loose = imLager().filter(f=>f.ort===o.id&&f.fach===fach.nr&&!f.platz);
+  // Flaschen ohne genauen Platz füllen (nur in der Anzeige) die freien Kreise des Fachs, damit das Fach so aussieht wie es ist
+  const ersatz = {};
+  if (!S.placing && loose.length){
+    const frei = fach.plaetze.filter(p=>!occupant(o.id,fach.nr,p));
+    const vorneZuerst = [...frei.filter(p=>p.startsWith("V")),...frei.filter(p=>!p.startsWith("V"))];
+    loose.slice(0,vorneZuerst.length).forEach((f,i)=>{ ersatz[vorneZuerst[i]]=f; });
+    loose = loose.slice(vorneZuerst.length);
+  }
   const belegt = imLager().filter(f=>f.ort===o.id&&f.fach===fach.nr).length;
   const rows = [];
   const hinten = fach.plaetze.filter(p=>p.startsWith("H")), vorne = fach.plaetze.filter(p=>p.startsWith("V"));
   if (hinten.length || vorne.length){
-    if (hinten.length) rows.push(h("div",{class:"slots"},h("span",{class:"lbl"},"H"),hinten.map(p=>slotBtn(o,fach,p))));
-    if (vorne.length) rows.push(h("div",{class:"slots"},h("span",{class:"lbl"},"V"),vorne.map(p=>slotBtn(o,fach,p))));
-  } else rows.push(h("div",{class:"slots"},fach.plaetze.map(p=>slotBtn(o,fach,p))));
+    if (hinten.length) rows.push(h("div",{class:"slots"},h("span",{class:"lbl"},"H"),hinten.map(p=>slotBtn(o,fach,p,ersatz))));
+    if (vorne.length) rows.push(h("div",{class:"slots"},h("span",{class:"lbl"},"V"),vorne.map(p=>slotBtn(o,fach,p,ersatz))));
+  } else rows.push(h("div",{class:"slots"},fach.plaetze.map(p=>slotBtn(o,fach,p,ersatz))));
   return h("div",{class:"fach"},
     h("div",{class:"fach-head"},h("span",{class:"code"},o.id+"-"+fach.nr),
       S.placing ? h("button",{class:"btn small",onclick:()=>place(o.id,fach.nr,null)},"ins Fach") : h("span",{class:"muted"},belegt+"/"+fach.plaetze.length)),
@@ -217,6 +225,7 @@ function renderListe(v){
   const search = h("input",{type:"search",id:"q",placeholder:"Suchen: Weingut, Wein, Rebsorte, Region …",value:S.q,oninput:e=>{S.q=e.target.value;drawList();}});
   const filters = h("div",{class:"toolbar"},[["","Alle"],...Object.entries(ART)].map(([k,l])=>h("button",{class:"filter","aria-pressed":String(S.art===k),onclick:()=>{S.art=k;render();}},l)),h("button",{class:"filter","aria-pressed":String(!!S.bald),onclick:()=>{S.bald=!S.bald;render();}},"Bald trinken"));
   const listBox = h("div");
+  v.append(statistikPanel(true));
   v.append(h("div",{style:"display:flex;flex-direction:column;gap:10px"},h("div",{class:"toolbar"},search),filters,listBox));
   function drawList(){
     const ts = terms(S.q);
@@ -644,7 +653,7 @@ function nachkaufPanel(){
 function balken(rows, max){ return h("div",{class:"stat-rows"},rows.map(([l,n,extra])=>h("div",{class:"stat-row"},h("span",{class:"stat-l"},l),h("span",{class:"stat-bar"},h("i",{style:"width:"+Math.max(4,Math.round(n/max*100))+"%"})),h("span",{class:"stat-n"},extra??n)))); }
 function rebsorten(w){ let t=String(w.rebsorte||""); const m=t.match(/\(([^)]*)\)/); if(m) t=m[1]; return t.split(/,|\/| und | & /).map(s=>s.replace(/u\. ?a\.|usw\.?/g,"").trim()).filter(s=>s&&!/^cuv[eé]e$/i.test(s)); }
 function zaehle(items, key){ const m=new Map(); for(const it of items){ for(const k of [].concat(key(it)).filter(Boolean)){ m.set(k,(m.get(k)||0)+1); } } return [...m.entries()].sort((a,b)=>b[1]-a[1]); }
-function statistikPanel(){
+function statistikPanel(kompakt){
   const lager=imLager(), dr=getrunken();
   const p=h("section",{class:"panel"},h("h2",{},"Statistik"));
   if(!lager.length&&!dr.length){ p.append(h("p",{class:"muted",style:"margin:0"},"Noch keine Daten.")); return p; }
@@ -655,7 +664,9 @@ function statistikPanel(){
     h("div",{},h("b",{},eur(wert)),h("span",{},"Wert ("+mitPreis+" mit Preis)")),
     h("div",{},h("b",{},lager.length?eur(wert/Math.max(1,mitPreis)):"–"),h("span",{},"Ø pro Flasche")),
     h("div",{},h("b",{},dr.length),h("span",{},"getrunken"+(bew.length?" · Ø "+(bew.reduce((s,f)=>s+f.bewertung,0)/bew.length).toFixed(1).replace(".",",")+" ★":"")))));
-  const sec=(t,rows)=>{ if(!rows.length) return; p.append(h("h3",{},t),balken(rows.slice(0,8),rows[0][1])); };
+  let ziel=p;
+  if(kompakt){ ziel=h("div",{class:"stat-mehr"}); const d=h("details",{class:"stat-det",ontoggle:e=>{S.statOffen=e.target.open;}},h("summary",{},"Länder, Rebsorten und mehr"),ziel); if(S.statOffen) d.open=true; p.append(d); }
+  const sec=(t,rows)=>{ if(!rows.length) return; ziel.append(h("h3",{},t),balken(rows.slice(0,8),rows[0][1])); };
   sec("Nach Weinart",zaehle(lager,f=>ART[wein(f).art]));
   sec("Nach Land",zaehle(lager,f=>wein(f).land).map(([l,n])=>[(flagge(l)?flagge(l)+" ":"")+l,n]));
   sec("Rebsorten",zaehle(lager,f=>rebsorten(wein(f))));
@@ -738,7 +749,6 @@ function renderMehr(v){
     h("p",{class:"muted",style:"margin:0"},"Markiere Weine als frei, lieber fragen oder reserviert. Die Markierung sehen alle, setzen kannst nur du."),
     h("div",{class:"actions"},h("button",{class:"btn primary",onclick:openFreigaben},"Freigaben verwalten"))));
   box.append(farbenPanel());
-  box.append(statistikPanel());
   if (Store.user && Store.member && Store.members.length) box.append(mitgliederPanel());
 
   const file=h("input",{type:"file",id:"backup-file",accept:".json,application/json"});
