@@ -13,6 +13,7 @@ begin
         primary key (user_id, id)
       );
       alter table public.%1$I enable row level security;
+      grant select, insert, update, delete on public.%1$I to authenticated;
       drop policy if exists "eigene Zeilen" on public.%1$I;
       create policy "eigene Zeilen" on public.%1$I
         for all to authenticated
