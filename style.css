@@ -245,3 +245,11 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .rk-legende{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.75rem;color:var(--muted)}
 .rk-legende span{display:inline-flex;align-items:center;gap:5px}
 .rk-legende i{width:10px;height:10px;border-radius:3px}
+.bt-wrap{overflow-x:auto}
+.bt{width:100%;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+.bt th{text-align:left;font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line)}
+.bt td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.bt .n{text-align:right;white-space:nowrap}
+.bt-sub{font-size:.75rem}
+.bt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--accent)}
+.bt th:first-child,.bt td:first-child{padding-left:0}.bt th:last-child,.bt td:last-child{padding-right:0}
