@@ -1,0 +1,4 @@
+*.json.bak
+weinkeller-bestand-*.json
+weinkeller-sicherung-*.json
+.DS_Store
