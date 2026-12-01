@@ -245,7 +245,7 @@ function render(){
   if (needsLogin()){ document.getElementById("tabs").replaceChildren(); const v=document.getElementById("view"); v.replaceChildren(renderLogin()); return; }
   if (Store.user && Store.member===false){ document.getElementById("tabs").replaceChildren(); document.getElementById("view").replaceChildren(renderKeinZugang()); return; }
 
-  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["reife","Trinkreife"],["eingang","Kiste",off.length+nachkaufListe().length],["getrunken","Getrunken"],["mehr","Mehr"]];
+  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["reife","Trinkreife"],["eingang","Kiste",off.length],["getrunken","Getrunken"],["mehr","Mehr"]];
   const nav = document.getElementById("tabs"); nav.replaceChildren(...tabs.map(([id,l,n])=>h("button",{role:"tab","aria-selected":String(S.tab===id),onclick:()=>{S.tab=id;S.placing=null;try{localStorage.setItem("wk-tab",id);}catch(e){}render();window.scrollTo({top:0});}},l,n?h("span",{class:"badge"},n):null)));
 
   const v = document.getElementById("view"); v.replaceChildren();
@@ -382,6 +382,15 @@ function renderListe(v){
   v.append(h("div",{class:"toolbar",style:"margin-top:14px"},h("button",{class:"btn",onclick:e=>exportCsv(e.currentTarget)},"Bestand als CSV exportieren"),h("span",{class:"muted"},"Für Excel oder Numbers")));
 }
 
+/* Alter Vinozell-Code wie LR1-F12-P01 → freier Platz R1-12-1, falls es ihn gibt */
+function vorschlagPlatz(f){
+  let m=String(f.zuletzt||"").match(/^([A-Z]+\d*)-(\d+)-(\w+)$/), ort, fach, platz;
+  if(m){ ort=m[1]; fach=+m[2]; platz=m[3]; }
+  else { m=String(f.alterCode||"").match(/^LR(\d+)-F(\d+)-P0*(\d+)$/i); if(!m) return null; ort="R"+m[1]; fach=+m[2]; platz=String(+m[3]); }
+  const o=S.orte[ort];
+  if(!o||!(o.faecher||[]).some(x=>x.nr===fach&&x.plaetze.includes(platz))||occupant(ort,fach,platz)) return null;
+  return {ort,fach,platz};
+}
 function renderEingang(v){
   const off = offen();
   const box = h("div",{style:"display:flex;flex-direction:column;gap:16px"});
@@ -391,9 +400,10 @@ function renderEingang(v){
     for (const f of off.sort((a,b)=>wein(a).name.localeCompare(wein(b).name,"de"))){
       const w = wein(f);
       l.append(h("div",{class:"row",style:"cursor:default"},h("i",{class:"dot c-"+w.art}),
-        h("div",{class:"t"},h("div",{class:"n"},w.name+" "+jg(w)),h("div",{class:"s"},h("span",{class:"pill "+f.status},f.status==="bestellt"?"bestellt":"geliefert"),f.alterCode?"  "+f.alterCode:"")),
+        h("div",{class:"t"},h("div",{class:"n"},w.name+" "+jg(w)),h("div",{class:"s"},h("span",{class:"pill "+f.status},f.status==="bestellt"?"bestellt":f.zuletzt?"herausgenommen":"geliefert"),f.zuletzt&&f.status!=="bestellt"?h("span",{class:"muted"}," vorher "+f.zuletzt):f.alterCode?h("span",{class:"muted"}," alter Code "+f.alterCode):"")),
         h("div",{class:"actions"},
           f.status==="bestellt"?h("button",{class:"btn small",onclick:()=>write(f.id,{status:"eingang"}).then(()=>toast("Als geliefert markiert"),()=>{})},"Geliefert"):null,
+          vorschlagPlatz(f)?h("button",{class:"btn small",title:"Zurück an den vorherigen Platz",onclick:async()=>{const z=vorschlagPlatz(f);try{await write(f.id,{ort:z.ort,fach:z.fach,platz:z.platz,status:"eingelagert"});toast("Eingelagert in "+z.ort+"-"+z.fach+"-"+z.platz);}catch(e){}}},"Zurück nach "+(()=>{const z=vorschlagPlatz(f);return z.ort+"-"+z.fach+"-"+z.platz;})()):null,
           h("button",{class:"btn small primary",onclick:()=>{S.placing=f.id;S.tab="lager";render();window.scrollTo({top:0});}},"Einlagern"))));
     }
     box.append(l);
@@ -1066,7 +1076,7 @@ function renderMehr(v){
     }},"Sicherung einspielen")));
   box.append(backup);
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
-  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 13")));
+  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 14")));
   v.append(box);
 }
 
