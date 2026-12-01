@@ -44,7 +44,7 @@ const Store = (() => {
         emit();
       }
     } catch (e) {
-      console.error(e); status.error = "Abgleich fehlgeschlagen, wird erneut versucht."; emit();
+      console.error(e); status.error = "Abgleich fehlgeschlagen, wird erneut versucht" + (e?.message ? " (" + e.message + ")" : "") + "."; emit();
       setTimeout(flush, 15000);
     } finally { flushing = false; }
   }
@@ -74,7 +74,7 @@ const Store = (() => {
       // Noch nicht hochgeladene lokale Änderungen behalten
       for (const q of queue) { if (q.data) fresh[q.t][q.id] = q.data; else delete fresh[q.t][q.id]; }
       data = fresh; status.error = null; status.lastSync = Date.now(); emit();
-    } catch (e) { console.error(e); status.error = "Konnte nicht mit der Datenbank abgleichen."; emit(); }
+    } catch (e) { console.error(e); status.error = "Konnte nicht mit der Datenbank abgleichen" + (e?.message ? " (" + e.message + (e.code ? ", " + e.code : "") + ")" : "") + "."; emit(); }
   }
   const schedulePull = () => { clearTimeout(pullTimer); pullTimer = setTimeout(pull, 600); };
 

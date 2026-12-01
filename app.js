@@ -502,6 +502,7 @@ function renderMehr(v){
       }catch(err){ toast("Das ist keine gültige Weinkeller-Sicherung."); }
     }},"Sicherung einspielen")));
   box.append(backup);
+  box.append(h("p",{class:"muted",style:"margin:0;font-size:.75rem"},"App-Version 5"));
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
   v.append(box);
 }
