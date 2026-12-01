@@ -1,7 +1,7 @@
 // Supabase Edge Function "claude": liest Etiketten/Rechnungen und schätzt Weindetails.
 // Der Anthropic-API-Schlüssel liegt nur hier als Secret ANTHROPIC_API_KEY.
 import Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
