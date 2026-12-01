@@ -150,7 +150,8 @@ const Store = (() => {
 
 /* Claude über die eigene Supabase-Funktion (der API-Schlüssel liegt nur dort) */
 const Claude = {
-  available() { return !!(Store.supabase && Store.user && navigator.onLine); },
+  enabled() { return !!(window.WEINKELLER_CONFIG || {}).CLAUDE; },
+  available() { return this.enabled() && !!(Store.supabase && Store.user && navigator.onLine); },
   async call(body) {
     const { data, error } = await Store.supabase.functions.invoke("claude", { body });
     if (error) {

@@ -225,7 +225,7 @@ function renderListe(v){
 function renderEingang(v){
   const off = offen();
   const box = h("div",{style:"display:flex;flex-direction:column;gap:16px"});
-  box.append(importPanel());
+  if (Claude.enabled()) box.append(importPanel());
   if (off.length){
     const l = h("div",{class:"list"});
     for (const f of off.sort((a,b)=>wein(a).name.localeCompare(wein(b).name,"de"))){
