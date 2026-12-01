@@ -50,6 +50,14 @@ function lexFor(w){
   const hits = Object.entries(LEX).filter(([k])=>n.includes(" "+k+" ")||n.includes(" "+k)).slice(0,3);
   return hits;
 }
+const FLAGGE = {"italien":"🇮🇹","frankreich":"🇫🇷","deutschland":"🇩🇪","spanien":"🇪🇸","portugal":"🇵🇹","österreich":"🇦🇹","oesterreich":"🇦🇹","schweiz":"🇨🇭","usa":"🇺🇸","vereinigte staaten":"🇺🇸","neuseeland":"🇳🇿","australien":"🇦🇺","südafrika":"🇿🇦","suedafrika":"🇿🇦","argentinien":"🇦🇷","chile":"🇨🇱","georgien":"🇬🇪","griechenland":"🇬🇷","ungarn":"🇭🇺","slowenien":"🇸🇮","kroatien":"🇭🇷","libanon":"🇱🇧","israel":"🇮🇱","england":"🇬🇧","großbritannien":"🇬🇧"};
+const flagge = land => FLAGGE[String(land||"").trim().toLowerCase()] || "";
+const erzeuger = w => w.erzeuger || (String(w.name||"").includes(" – ") ? w.name.split(" – ")[0] : "");
+const weinname = w => w.weinname || (String(w.name||"").includes(" – ") ? w.name.split(" – ").slice(1).join(" – ") : (w.name||""));
+const GROESSE = {"0.375":"0,375 l","0.5":"0,5 l","0.75":"0,75 l","1.5":"1,5 l (Magnum)","3":"3 l"};
+const groesse = w => GROESSE[String(w.groesse ?? 0.75)] || (String(w.groesse).replace(".",",")+" l");
+const PERLAGE = {still:"Still", perlend:"Perlend", schaumend:"Schäumend"};
+const perlage = w => w.perlage || (w.art==="schaum" ? "schaumend" : "still");
 const stars = n => n ? "★".repeat(n)+"☆".repeat(5-n) : "";
 const YEAR = new Date().getFullYear();
 function reife(w){
@@ -78,7 +86,7 @@ const jg = w => w.jahrgang || "o. Jg.";
 const norm = t => String(t??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ");
 const SYN = [["grauburgunder","pinot grigio","pinot gris"],["spatburgunder","pinot noir","pinot nero"],["syrah","shiraz"],["weissburgunder","pinot bianco","pinot blanc"],["garnacha","grenache","garnatxa"],["turbiana","trebbiano di lugana","lugana"],["alvarinho","albarino"],["tempranillo","tinta roriz","aragonez"],["sekt","schaumwein","prosecco","cava","cremant","champagne"]];
 function terms(q){ const n=norm(q).trim(); if(!n) return []; const out=[n]; if(n.length>=4) for(const g of SYN) if(g.some(x=>x.startsWith(n)||n.startsWith(x))) out.push(...g); return out; }
-const haystack = w => " "+norm([w.name,w.rebsorte,w.land,w.region,w.jahrgang,ART[w.art]].join(" "));
+const haystack = w => " "+norm([w.name,w.notiz,w.rebsorte,w.land,w.region,w.jahrgang,ART[w.art]].join(" "));
 function toast(msg){ const t=h("div",{class:"toast",role:"status"},msg); document.body.append(t); setTimeout(()=>t.remove(),2200); }
 const bottles = () => Object.entries(S.flaschen).map(([id,f])=>({id,...f}));
 const imLager = () => bottles().filter(f=>f.status==="eingelagert");
@@ -197,7 +205,7 @@ function groupByWine(list){
 }
 
 function renderListe(v){
-  const search = h("input",{type:"search",id:"q",placeholder:"Suchen: Wein, Rebsorte, Land, Jahrgang …",value:S.q,oninput:e=>{S.q=e.target.value;drawList();}});
+  const search = h("input",{type:"search",id:"q",placeholder:"Suchen: Weingut, Wein, Rebsorte, Region …",value:S.q,oninput:e=>{S.q=e.target.value;drawList();}});
   const filters = h("div",{class:"toolbar"},[["","Alle"],...Object.entries(ART)].map(([k,l])=>h("button",{class:"filter","aria-pressed":String(S.art===k),onclick:()=>{S.art=k;render();}},l)),h("button",{class:"filter","aria-pressed":String(!!S.bald),onclick:()=>{S.bald=!S.bald;render();}},"Bald trinken"));
   const listBox = h("div");
   v.append(h("div",{style:"display:flex;flex-direction:column;gap:10px"},h("div",{class:"toolbar"},search),filters,listBox));
@@ -209,13 +217,20 @@ function renderListe(v){
     if (!groups.length){ listBox.append(h("div",{class:"empty"},"Nichts gefunden.")); return; }
     const l = h("div",{class:"list"});
     for (const {wid,w,fs} of groups){
-      const open = S.open===wid;
-      l.append(h("button",{class:"row","aria-expanded":String(open),onclick:()=>{S.open=open?null:wid;drawList();}},
-        h("i",{class:"dot c-"+w.art}),
-        h("div",{class:"t"},h("div",{class:"n"},w.name),h("div",{class:"s"},[jg(w),w.rebsorte,w.land,w.region].filter(Boolean).join(" · "),reife(w)?h("span",{class:"pill "+reife(w)[0],style:"margin-left:8px"},reife(w)[1]):null)),
-        h("span",{class:"k"},"×"+fs.length)));
-      if (open){ const lx=lexFor(w); if(lx.length) l.append(h("div",{class:"codes",style:"font-size:.85rem;color:var(--muted)"},lx.map(([k,t])=>h("div",{},h("b",{style:"color:var(--fg)"},k.replace(/\b\w/g,c=>c.toUpperCase())+": "),t)))); }
-      if (open) l.append(h("div",{class:"codes"},fs.sort((a,b)=>code(a).localeCompare(code(b),"de",{numeric:true})).map(f=>h("button",{class:"code",onclick:()=>openSheet(f.id)},code(f)))));
+      const ein = fs.filter(f=>f.status!=="eingelagert").length;
+      l.append(h("button",{class:"wrow",onclick:()=>openWine(wid)},
+        h("div",{class:"wrow-t"},
+          erzeuger(w)?h("div",{class:"wrow-erz"},erzeuger(w)):null,
+          h("div",{class:"wrow-name"},weinname(w)+(w.jahrgang?" "+w.jahrgang:"")),
+          w.region?h("div",{class:"wrow-reg"},w.region):null,
+          w.rebsorte?h("div",{class:"wrow-reb"},w.rebsorte):null,
+          reife(w)?h("span",{class:"pill "+reife(w)[0],style:"align-self:flex-start;margin-top:4px"},reife(w)[1]):null),
+        h("div",{class:"wrow-r"},
+          h("div",{class:"wrow-n"},String(fs.length)),
+          ein?h("div",{class:"wrow-ein"},ein+" im Eingang"):null,
+          w.preis!=null?h("div",{class:"wrow-p"},eur(w.preis)):null,
+          h("div",{class:"wrow-icons"},h("i",{class:"dot c-"+w.art,style:"margin:0"}),flagge(w.land)?h("span",{class:"flag",title:w.land},flagge(w.land)):null),
+          h("div",{class:"wrow-g"},groesse(w).replace(" (Magnum)","")))));
     }
     listBox.append(l);
   }
@@ -302,18 +317,49 @@ function openRate(id){
   const close=modal("Wie war der "+w.name.split(" – ").pop()+"?", sb, note,
     h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{try{await write(id,{bewertung:n||null,notiz:note.value.trim().slice(0,500)});close();toast(n?"Bewertung gespeichert":"Gespeichert");}catch(e){}}},"Speichern"),h("button",{class:"btn",onclick:()=>close()},"Überspringen")));
 }
+function openWine(wid){
+  const w=S.weine[wid]; if(!w) return;
+  const alle=bottles().filter(f=>f.wein===wid);
+  const da=alle.filter(f=>f.status!=="getrunken").sort((x,y)=>code(x).localeCompare(code(y),"de",{numeric:true}));
+  const weg=alle.filter(f=>f.status==="getrunken").sort((x,y)=>(y.getrunkenAm||"").localeCompare(x.getrunkenAm||""));
+  const row=(label,val,extra)=>val==null||val===""?null:h("div",{class:"drow"},h("span",{class:"dl"},label),h("span",{class:"dv"},val,extra||null));
+  const grp=(...rows)=>{const r=rows.filter(Boolean);return r.length?h("div",{class:"dgroup"},r):null;};
+  const lx=lexFor(w);
+  const content=h("div",{style:"display:flex;flex-direction:column;gap:12px"},
+    grp(row("Erzeuger",erzeuger(w)),row("Wein",weinname(w)),row("Jahrgang",w.jahrgang?String(w.jahrgang):"ohne Jahrgang")),
+    grp(row("Land",w.land,flagge(w.land)?h("span",{class:"flag",style:"margin-left:8px"},flagge(w.land)):null),row("Region",w.region),row("Rebsorte",w.rebsorte)),
+    grp(row("Weinart",ART[w.art],h("i",{class:"dot c-"+w.art,style:"margin:0 0 0 8px"})),row("Art",PERLAGE[perlage(w)])),
+    grp(row("Trinkbar ab",w.trinkVon?String(w.trinkVon):null,w.geschaetzt?h("span",{class:"est"},"Schätzung"):null),row("Trinkbar bis",w.trinkBis?String(w.trinkBis):null,reife(w)?h("span",{class:"pill "+reife(w)[0],style:"margin-left:8px"},reife(w)[1]):null),row("Temperatur",w.temperatur),row("Passt zu",w.speisen)),
+    grp(row("Alkohol",w.alkohol!=null&&w.alkohol!==""?String(w.alkohol).replace(".",",")+" %":null),row("Flaschengröße",groesse(w)),row("Preis",w.preis!=null?eur(w.preis)+(w.preisart?" ("+PREISART[w.preisart]+")":""):null)),
+    w.notiz?h("div",{class:"dgroup"},h("div",{class:"drow",style:"display:block"},h("div",{class:"dl",style:"margin-bottom:4px"},"Notiz"),h("div",{style:"white-space:pre-wrap"},w.notiz))):null,
+    lx.length?h("div",{class:"lex"},lx.map(([k,t])=>h("div",{},h("b",{},k.replace(/\b\w/g,c=>c.toUpperCase())+": "),t))):null,
+    h("h3",{class:"dsec ok"},"Vorhandene Flaschen ("+da.length+")"),
+    da.length?h("div",{class:"dgroup"},da.map(f=>h("button",{class:"drow dbtn",onclick:()=>{close();openSheet(f.id);}},h("span",{class:"dv code"},code(f)),h("span",{class:"dl"},f.status==="eingelagert"?"eingelagert":f.status==="bestellt"?"bestellt":"geliefert, noch nicht eingelagert")))):h("p",{class:"muted",style:"margin:0"},"Keine Flasche mehr vorrätig."),
+    h("h3",{class:"dsec warn"},"Verkostungen ("+weg.length+")"),
+    weg.length?h("div",{class:"dgroup"},weg.map(f=>h("button",{class:"drow dbtn",style:"display:block;text-align:left",onclick:()=>{close();openRate(f.id);}},
+      h("div",{style:"display:flex;justify-content:space-between;gap:8px"},h("span",{},f.getrunkenAm?new Date(f.getrunkenAm).toLocaleDateString("de-DE"):"getrunken"),f.bewertung?h("span",{style:"color:var(--warn)"},stars(f.bewertung)):h("span",{class:"muted"},"noch nicht bewertet")),
+      f.notiz?h("div",{class:"muted",style:"margin-top:2px"},f.notiz):null))):h("p",{class:"muted",style:"margin:0"},"Noch nicht verkostet."),
+    h("div",{class:"actions"},h("button",{class:"btn primary",onclick:()=>{close();openEdit(wid);}},"Ändern"),
+      h("button",{class:"btn",onclick:async()=>{await db.collection("flaschen").add({wein:wid,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr im Eingang");close();openWine(wid);}},"+1 Flasche"),
+      h("button",{class:"btn",onclick:()=>close()},"Schließen")));
+  const close=modal(erzeuger(w)?erzeuger(w)+" "+weinname(w):w.name, content);
+}
 function openEdit(wid){
   const w=S.weine[wid]; if(!w) return;
   const F=[["name","Wein","text","wide"],["jahrgang","Jahrgang","number"],["rebsorte","Rebsorte","text"],["land","Land","text"],["region","Region","text"],["preis","Preis / Flasche (€)","text"],["trinkVon","Trinkreife von","number"],["trinkBis","Trinkreife bis","number"],["temperatur","Temperatur","text"],["speisen","Passt zu","text","wide"]];
   const form=h("form",{class:"grid"},
     F.map(([k,l,t,c])=>h("label",{class:c||null},l,h("input",{name:k,id:"e-"+k,type:t,inputmode:k==="preis"?"decimal":null,value:w[k]==null?"":String(w[k])}))),
     h("label",{},"Weinart",h("select",{name:"art",id:"e-art"},Object.entries(ART).map(([k,l])=>h("option",{value:k,selected:k===w.art},l)))),
-    h("label",{},"Preisart",h("select",{name:"preisart",id:"e-preisart"},h("option",{value:""},"–"),Object.entries(PREISART).map(([k,l])=>h("option",{value:k,selected:k===w.preisart},l)))));
-  const close=modal("Wein bearbeiten",h("p",{class:"muted",style:"margin:0"},"Änderungen gelten für alle Flaschen dieses Weins."),form,
+    h("label",{},"Preisart",h("select",{name:"preisart",id:"e-preisart"},h("option",{value:""},"–"),Object.entries(PREISART).map(([k,l])=>h("option",{value:k,selected:k===w.preisart},l)))),
+    h("label",{},"Art",h("select",{name:"perlage",id:"e-perlage"},Object.entries(PERLAGE).map(([k,l])=>h("option",{value:k,selected:k===perlage(w)},l)))),
+    h("label",{},"Alkohol (%)",h("input",{name:"alkohol",id:"e-alkohol",inputmode:"decimal",value:w.alkohol==null?"":String(w.alkohol).replace(".",",")})),
+    h("label",{},"Flaschengröße",h("select",{name:"groesse",id:"e-groesse"},Object.entries(GROESSE).map(([k,l])=>h("option",{value:k,selected:k===String(w.groesse??0.75)},l)))),
+    h("label",{class:"wide"},"Notiz",(()=>{const t=h("textarea",{name:"notiz",id:"e-notiz",placeholder:"z. B. Geschenk von …, wo gekauft, Eindrücke"});t.value=w.notiz||"";return t;})()));
+  const close=modal("Wein ändern",h("p",{class:"muted",style:"margin:0"},"Änderungen gelten für alle Flaschen dieses Weins."),form,
     h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{
       const g=k=>form.elements[k].value.trim(); const num=k=>g(k)===""?null:Number(g(k).replace(",","."));
       if(!g("name")){toast("Bitte einen Namen angeben.");return;}
-      const patch={name:g("name"),jahrgang:num("jahrgang"),art:g("art"),rebsorte:g("rebsorte"),land:g("land"),region:g("region"),preis:num("preis"),preisart:g("preisart")||null,trinkVon:num("trinkVon"),trinkBis:num("trinkBis"),temperatur:g("temperatur"),speisen:g("speisen")};
+      const patch={name:g("name"),jahrgang:num("jahrgang"),art:g("art"),rebsorte:g("rebsorte"),land:g("land"),region:g("region"),preis:num("preis"),preisart:g("preisart")||null,trinkVon:num("trinkVon"),trinkBis:num("trinkBis"),temperatur:g("temperatur"),speisen:g("speisen"),perlage:g("perlage"),alkohol:num("alkohol"),groesse:Number(g("groesse"))||0.75,notiz:g("notiz").slice(0,2000)};
       if(patch.trinkVon!==(w.trinkVon??null)||patch.trinkBis!==(w.trinkBis??null)||patch.temperatur!==(w.temperatur||"")) patch.geschaetzt=false;
       try{await db.doc("weine/"+wid).update(patch);close();toast("Gespeichert");}catch(e){toast("Speichern hat nicht geklappt.");}
     }},"Speichern"),h("button",{class:"btn",onclick:()=>close()},"Abbrechen")));
@@ -416,7 +462,7 @@ function openSheet(id){
     acts.append(h("button",{class:"btn",onclick:()=>{close();openRate(id);}},f.bewertung?"Bewertung ändern":"Bewerten"),
       h("button",{class:"btn",onclick:async()=>{close();try{await write(id,{status:"eingang",getrunkenAm:null});toast("Zurück im Eingang");}catch(e){}}},"Doch nicht getrunken"));
   }
-  acts.append(h("button",{class:"btn",onclick:()=>{close();openEdit(f.wein);}},"Wein bearbeiten"),
+  acts.append(h("button",{class:"btn",onclick:()=>{close();openWine(f.wein);}},"Alle Infos zum Wein"),
     h("button",{class:"btn",onclick:async()=>{try{await db.collection("flaschen").add({wein:f.wein,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr im Eingang");}catch(e){toast("Speichern hat nicht geklappt.");}}},"+1 Flasche"));
   if (Claude.available() && !w.trinkBis) acts.append(h("button",{class:"btn",onclick:async e=>{
     const b=e.currentTarget; b.disabled=true; b.textContent="Claude schätzt …";
@@ -502,7 +548,7 @@ function renderMehr(v){
       }catch(err){ toast("Das ist keine gültige Weinkeller-Sicherung."); }
     }},"Sicherung einspielen")));
   box.append(backup);
-  box.append(h("p",{class:"muted",style:"margin:0;font-size:.75rem"},"App-Version 5"));
+  box.append(h("p",{class:"muted",style:"margin:0;font-size:.75rem"},"App-Version 6"));
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
   v.append(box);
 }
