@@ -64,9 +64,9 @@ const YEAR = new Date().getFullYear();
 function reife(w){
   if (!w || !w.trinkBis) return null;
   if (w.trinkBis < YEAR) return ["ueber","über dem Höhepunkt"];
-  if (w.trinkVon && w.trinkVon > YEAR) return ["lagern","noch zu jung"];
-  if (w.trinkBis <= YEAR+1) return ["bald","jetzt austrinken"];
-  return ["reif","ideal jetzt"];
+  if (w.trinkVon && w.trinkVon > YEAR) return ["lagern","darf noch reifen"];
+  if (w.trinkBis <= YEAR+1) return ["bald","bald genießen"];
+  return ["reif","trinkreif"];
 }
 const ampel = w => { const r=reife(w); return r ? h("span",{class:"ampel "+r[0],title:"Trinkreife"},h("i"),r[1]) : null; };
 /* Freigabe: Markierung des Verwalters für die Familie (sperrt nichts, ist nur ein Hinweis) */
@@ -571,6 +571,7 @@ const ANLAESSE = [
   {id:"aperitif",l:"Aperitif",kw:["aperitif","apero","solo","terrasse","sommer"],art:["schaum","rose","weiss"],reb:["glera","chardonnay","picpoul","vermentino","sauvignon"]},
   {id:"dessert",l:"Dessert",kw:["dessert","süß","kuchen","schokolade","obst"],art:["schaum","rose","rot"],reb:["moscato","muskat","primitivo"]},
 ];
+const PASST = {fisch:"passt schön zu Fisch", meer:"passt wunderbar zu Meeresfrüchten", gefluegel:"passt gut zu Geflügel", schwein:"passt gut zu Schweinefleisch", rind:"begleitet Steak und Gegrilltes", lamm:"harmoniert schön mit Lamm", wild:"passt gut zu Wild", pasta_tomate:"passt zu Pasta und Pizza", risotto:"passt zu Risotto und Pilzen", kaese:"passt schön zum Käse", asiatisch:"verträgt Würze und Schärfe", gemuese:"passt frisch zu Gemüse und Salat", aperitif:"ist ein schöner Aperitif", dessert:"passt zum Dessert"};
 function vorschlaege(anlass, text){
   const ts = norm(text||"").split(" ").filter(t=>t.length>=4);
   const res=[];
@@ -578,15 +579,16 @@ function vorschlaege(anlass, text){
     const w=g.w, sp=norm(w.speisen||""), reb=" "+norm(w.rebsorte||"")+" ";
     let s=0; const why=[];
     if (anlass){
-      if (anlass.kw.some(k=>sp.includes(norm(k).trim()))){ s+=4; why.push("passt laut Notiz zu "+anlass.l); }
-      if (anlass.reb.some(r=>reb.includes(" "+r))){ s+=3; why.push(w.rebsorte+" passt zu "+anlass.l); }
+      const passtS=anlass.kw.some(k=>sp.includes(norm(k).trim())), passtR=anlass.reb.some(r=>reb.includes(" "+r));
+      if (passtS) s+=4; if (passtR) s+=3;
+      if (passtS||passtR) why.push("Dieser "+(ART[w.art]||"Wein")+" "+(PASST[anlass.id]||"passt gut zu "+anlass.l)+".");
       if (anlass.art.includes(w.art)) s+= anlass.art[0]===w.art?2:1;
     }
-    for (const t of ts){ if (sp.includes(t)){ s+=4; why.push("„"+w.speisen+"“"); break; } }
+    for (const t of ts){ if (sp.includes(t)){ s+=4; why.push("Passt zu "+w.speisen.replace(/,\s*([^,]+)$/," und $1")+"."); break; } }
     for (const t of ts){ if (haystack(w).includes(" "+t)){ s+=2; break; } }
     const r=reife(w)?.[0];
-    if (r==="bald"){ s+=2; why.push("sollte bald getrunken werden"); } else if (r==="ueber"){ s+=1.5; why.push("über dem Höhepunkt, also jetzt trinken"); } else if (r==="reif") s+=1; else if (r==="lagern") s-=4;
-    if (s>=3){ const fg=freigabe(w); if(fg==="frei"){ s+=1; why.push("freigegeben"); } else if(fg==="reserviert") s-=2;
+    if (r==="bald"){ s+=2; why.push("Gerade in seiner schönsten Zeit."); } else if (r==="ueber"){ s+=1.5; why.push("Am besten bald öffnen."); } else if (r==="reif") s+=1; else if (r==="lagern") s-=4;
+    if (s>=3){ const fg=freigabe(w); if(fg==="frei"){ s+=1; why.push("Für die Familie freigegeben."); } else if(fg==="reserviert") s-=2;
       res.push({...g, s, why:[...new Set(why)]}); }
   }
   return res.sort((a,b)=>b.s-a.s||a.w.name.localeCompare(b.w.name,"de")).slice(0,6);
@@ -617,7 +619,7 @@ function renderHeute(v){
     const w=x.w, codes=x.fs.filter(f=>f.status==="eingelagert").map(code).sort((a,b)=>a.localeCompare(b,"de",{numeric:true}));
     return h("button",{class:"vk",onclick:()=>openWine(x.wid)},
       h("div",{class:"vk-top"},h("i",{class:"dot c-"+w.art,style:"margin:0"}),h("div",{style:"min-width:0;flex:1"},h("div",{class:"wrow-erz"},erzeuger(w)||weinname(w)),h("div",{},(erzeuger(w)?weinname(w)+" ":"")+(w.jahrgang||""))),h("div",{class:"vk-tags"},marke(w),ampel(w))),
-      x.why.length?h("div",{class:"muted",style:"font-size:.85rem"},x.why.slice(0,2).join(" · ")):null,
+      x.why.length?h("div",{class:"muted",style:"font-size:.85rem"},x.why.slice(0,2).join(" ")):null,
       h("div",{class:"vk-codes"},h("span",{class:"muted",style:"font-size:.8rem"},"Liegt in "),codes.slice(0,4).map(c=>h("span",{class:"code vk-code"},c)),codes.length>4?h("span",{class:"muted"},"+"+(codes.length-4)):null));
   }
   box.append(chips,h("div",{class:"toolbar"},inp),res);
