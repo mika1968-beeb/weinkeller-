@@ -221,3 +221,27 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .rf-hp{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--surface);border:2px solid var(--fg);box-sizing:border-box;z-index:2}
 .rf-wissen summary{cursor:pointer;list-style-position:outside}
 .rf-wissen p{margin:8px 0 0;line-height:1.5}
+/* Reifephasen */
+.ph-lagern{background:color-mix(in srgb,var(--muted) 45%,var(--surface));fill:color-mix(in srgb,var(--muted) 45%,var(--surface))}
+.ph-reif{background:color-mix(in srgb,var(--ok) 55%,var(--surface));fill:color-mix(in srgb,var(--ok) 55%,var(--surface))}
+.ph-hoehe{background:var(--ok);fill:var(--ok)}
+.ph-gereift{background:color-mix(in srgb,var(--warn) 65%,var(--surface));fill:color-mix(in srgb,var(--warn) 65%,var(--surface))}
+.ph-bald{background:var(--warn);fill:var(--warn)}
+.ph-ueber{background:color-mix(in srgb,var(--rot) 80%,var(--surface));fill:color-mix(in srgb,var(--rot) 80%,var(--surface))}
+.ph-ohne{background:var(--line)}
+.ampel.hoehe{color:var(--ok)} .ampel.gereift{color:var(--warn)}
+.ampel.hoehe i{box-shadow:0 0 0 2px color-mix(in srgb,currentColor 45%,transparent)}
+.rf-seg{position:absolute;top:0;bottom:0}
+.rf-spur{overflow:hidden}
+.rk{width:100%;height:auto;display:block}
+.rk-band{opacity:.22}
+.rk-flaeche{fill:var(--fg);opacity:.06}
+.rk-linie{fill:none;stroke:var(--fg);stroke-width:2;stroke-linejoin:round;opacity:.8}
+.rk-heute{stroke:var(--fg);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
+.rk-punkt{fill:var(--surface);stroke:var(--fg);stroke-width:2}
+.rk-jahr{font:10px var(--f-code);fill:var(--muted)}
+.rk-jetzt{fill:var(--fg);font-weight:600}
+.rk-box{display:flex;flex-direction:column;gap:8px;background:var(--surface-2);border-radius:12px;padding:12px}
+.rk-legende{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.75rem;color:var(--muted)}
+.rk-legende span{display:inline-flex;align-items:center;gap:5px}
+.rk-legende i{width:10px;height:10px;border-radius:3px}
