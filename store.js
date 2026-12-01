@@ -4,7 +4,7 @@ const Store = (() => {
   const LS_DATA = "wk-daten-v1", LS_QUEUE = "wk-warteschlange-v1", LS_MODE = "wk-modus-v1";
   const cfg = window.WEINKELLER_CONFIG || {};
   const cloudConfigured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
-  let sb = null, user = null, flushing = false, pullTimer = null, channel = null;
+  let sb = null, user = null, member = null, members = [], flushing = false, pullTimer = null, channel = null;
   let data = { orte: {}, weine: {}, flaschen: {} };
   let queue = [];
   let status = { online: navigator.onLine, pending: 0, error: null, lastSync: null };
@@ -35,7 +35,7 @@ const Store = (() => {
         for (const t of TABLES) {
           const ups = batch.filter(q => q.t === t && q.data).map(q => ({ user_id: user.id, id: q.id, data: q.data, updated_at: new Date().toISOString() }));
           const dels = batch.filter(q => q.t === t && !q.data).map(q => q.id);
-          if (ups.length) { const { error } = await sb.from(t).upsert(ups, { onConflict: "user_id,id" }); if (error) throw error; }
+          if (ups.length) { const { error } = await sb.from(t).upsert(ups, { onConflict: "id" }); if (error) throw error; }
           if (dels.length) { const { error } = await sb.from(t).delete().in("id", dels); if (error) throw error; }
         }
         // nur entfernen, was seitdem nicht erneut geändert wurde
@@ -49,8 +49,16 @@ const Store = (() => {
     } finally { flushing = false; }
   }
 
+  async function checkMember() {
+    if (!sb || !user) { member = null; return; }
+    const { data: ok, error } = await sb.rpc("ist_mitglied");
+    member = error ? true : !!ok; // ohne Mitgliederliste (alte Datenbank) wie bisher weiterarbeiten
+    if (member) { const r = await sb.from("mitglieder").select("email").order("email"); members = r.error ? [] : r.data.map(x => x.email); }
+  }
   async function pull() {
     if (!sb || !user) return;
+    await checkMember();
+    if (member === false) { data = { orte: {}, weine: {}, flaschen: {} }; queue = []; emit(); return; }
     try {
       const fresh = {};
       for (const t of TABLES) {
@@ -116,6 +124,11 @@ const Store = (() => {
     get data() { return data; },
     get status() { return status; },
     get user() { return user; },
+    get member() { return member; },
+    get members() { return members; },
+    async addMember(email) { const { error } = await sb.from("mitglieder").insert({ email: email.trim().toLowerCase() }); if (error) throw error; await checkMember(); emit(); },
+    async removeMember(email) { const { error } = await sb.from("mitglieder").delete().eq("email", email); if (error) throw error; await checkMember(); emit(); },
+    async recheck() { await pull(); flush(); },
     get mode() { return mode; },
     cloudConfigured,
     get supabase() { return sb; },
@@ -135,7 +148,7 @@ const Store = (() => {
       if (error) throw error; mode = "cloud"; lsSet(LS_MODE, mode);
       return !d.session; // true = E-Mail bestätigen
     },
-    async signOut() { await sb?.auth.signOut(); user = null; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
+    async signOut() { await sb?.auth.signOut(); user = null; member = null; members = []; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
     /* Gesamten Bestand ersetzen/ergänzen (Sicherung einspielen) */
     importAll(dump) {
       for (const t of TABLES) for (const [id, v] of Object.entries(dump[t] || {})) {

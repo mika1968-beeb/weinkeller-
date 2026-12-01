@@ -115,6 +115,7 @@ function render(){
   const off = offen();
   renderStats();
   if (needsLogin()){ document.getElementById("tabs").replaceChildren(); const v=document.getElementById("view"); v.replaceChildren(renderLogin()); return; }
+  if (Store.user && Store.member===false){ document.getElementById("tabs").replaceChildren(); document.getElementById("view").replaceChildren(renderKeinZugang()); return; }
 
   const tabs = [["lager","Lager"],["liste","Weine"],["eingang","Eingang",off.length],["getrunken","Getrunken"],["mehr","Mehr"]];
   const nav = document.getElementById("tabs"); nav.replaceChildren(...tabs.map(([id,l,n])=>h("button",{role:"tab","aria-selected":String(S.tab===id),onclick:()=>{S.tab=id;S.placing=null;try{localStorage.setItem("wk-tab",id);}catch(e){}render();window.scrollTo({top:0});}},l,n?h("span",{class:"badge"},n):null)));
@@ -456,6 +457,23 @@ function renderLogin(){
     h("button",{class:"linkbtn",type:"button",onclick:()=>{Store.useLocal();}},"Ohne Konto nur auf diesem Gerät nutzen"));
   return form;
 }
+function renderKeinZugang(){
+  return h("section",{class:"panel",style:"max-width:460px"},h("h2",{},"Noch nicht freigeschaltet"),
+    h("p",{style:"margin:0"},"Du bist als ",h("b",{},Store.user.email)," angemeldet. Dieses Konto hat noch keinen Zugriff auf den Weinkeller."),
+    h("p",{class:"muted",style:"margin:0"},"Bitte jemanden mit Zugriff, deine E-Mail-Adresse in der App unter „Mehr“ → „Mitglieder“ hinzuzufügen. Tipp danach auf „Erneut prüfen“."),
+    h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{await Store.recheck();render();}},"Erneut prüfen"),h("button",{class:"btn",onclick:async()=>{await Store.signOut();render();}},"Abmelden")));
+}
+function mitgliederPanel(){
+  const p=h("section",{class:"panel"},h("h2",{},"Mitglieder"),h("p",{class:"muted",style:"margin:0"},"Diese Konten teilen sich den Weinkeller und können alles sehen und ändern. Die Person legt in der App mit genau dieser E-Mail-Adresse ein eigenes Konto an."));
+  const l=h("div",{class:"list"});
+  for(const m of Store.members){ const ich=m===(Store.user.email||"").toLowerCase();
+    l.append(h("div",{class:"row",style:"cursor:default;grid-template-columns:1fr auto"},h("div",{class:"t"},h("div",{class:"n"},m),ich?h("div",{class:"s"},"Das bist du"):null),
+      ich?h("span"):h("button",{class:"btn small",onclick:async()=>{ if(!confirm(m+" entfernen? Das Konto sieht den Weinkeller dann nicht mehr.")) return; try{await Store.removeMember(m);toast("Entfernt");render();}catch(e){toast("Das hat nicht geklappt.");} }},"Entfernen"))); }
+  p.append(l);
+  const inp=h("input",{type:"email",id:"m-email",placeholder:"E-Mail-Adresse",required:true,style:"flex:1 1 200px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font-size:16px"});
+  p.append(h("form",{class:"toolbar",onsubmit:async e=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; try{await Store.addMember(v); toast(v+" hinzugefügt"); render();}catch(err){toast(/duplicate/i.test(err.message)?"Ist schon Mitglied.":"Das hat nicht geklappt.");}}},inp,h("button",{class:"btn primary",type:"submit"},"Hinzufügen")));
+  return p;
+}
 function renderMehr(v){
   const box=h("div",{style:"display:flex;flex-direction:column;gap:16px"});
   const st=Store.status;
@@ -468,6 +486,7 @@ function renderMehr(v){
     konto.append(h("p",{class:"muted",style:"margin:0"},"Du nutzt den Weinkeller gerade nur auf diesem Gerät."),h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{await Store.signOut();render();}},"Anmelden")));
   } else konto.append(h("p",{class:"muted",style:"margin:0"},"Die Online-Datenbank ist noch nicht eingerichtet. Bis dahin bleibt alles auf diesem Gerät."));
   box.append(konto);
+  if (Store.user && Store.member && Store.members.length) box.append(mitgliederPanel());
 
   const file=h("input",{type:"file",id:"backup-file",accept:".json,application/json"});
   const backup=h("section",{class:"panel"},h("h2",{},"Sicherung"),
