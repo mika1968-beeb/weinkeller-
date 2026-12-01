@@ -150,3 +150,39 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .stat-bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
 .stat-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .stat-n{font-variant-numeric:tabular-nums;color:var(--muted);min-width:2ch;text-align:right}
+/* Farbwelten (Mehr → Farben). Bordeaux ist die bisherige. */
+:root[data-palette="leinen"]{--bg:#f4f1ec;--surface:#fbfaf7;--surface-2:#ece7df;--fg:#2b2724;--muted:#766f68;--line:#e2dcd3;--accent:#8a4d50;--accent-fg:#fff;--accent-soft:#efe3e0;--ok:#5b7a5d;--warn:#94673a}
+:root[data-palette="salbei"]{--bg:#f2f3ef;--surface:#fbfbf8;--surface-2:#e8eae3;--fg:#262a26;--muted:#6b7169;--line:#dbded5;--accent:#56705e;--accent-fg:#fff;--accent-soft:#e0e9e2;--ok:#4d7858;--warn:#966a3c}
+:root[data-palette="schiefer"]{--bg:#f2f3f4;--surface:#fbfbfc;--surface-2:#e7e9ec;--fg:#23272b;--muted:#69717a;--line:#d9dde1;--accent:#4b5c6d;--accent-fg:#fff;--accent-soft:#e0e6ec;--ok:#4d7a5e;--warn:#94673a}
+@media (prefers-color-scheme:dark){
+:root[data-palette="leinen"]:not([data-theme="light"]){--bg:#1b1917;--surface:#242120;--surface-2:#2d2927;--fg:#eee9e3;--muted:#a69f97;--line:#3a3532;--accent:#cd9294;--accent-fg:#1b1415;--accent-soft:#3a2b2b;--ok:#93b394;--warn:#d4a26e}
+:root[data-palette="salbei"]:not([data-theme="light"]){--bg:#171a18;--surface:#202421;--surface-2:#282d29;--fg:#e9ece7;--muted:#9ea59c;--line:#343a35;--accent:#9cb6a3;--accent-fg:#142018;--accent-soft:#2a3a2f;--ok:#8fc09c;--warn:#d6a46f}
+:root[data-palette="schiefer"]:not([data-theme="light"]){--bg:#15181b;--surface:#1e2226;--surface-2:#262b30;--fg:#e8ebee;--muted:#9aa3ac;--line:#333a41;--accent:#a6b6c7;--accent-fg:#141a20;--accent-soft:#2a3440;--ok:#8cc0a0;--warn:#d6a46f}}
+:root[data-palette="leinen"] h1,:root[data-palette="salbei"] h1,:root[data-palette="schiefer"] h1{font-weight:500;letter-spacing:0}
+.farben{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.farbe{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;text-align:left}
+.farbe[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.farbe .muted{font-size:.8rem}
+.farbe-sw{display:flex;margin-bottom:6px}
+.farbe-sw i{width:22px;height:22px;border-radius:50%;border:1px solid rgba(0,0,0,.08);margin-right:-6px}
+.farbe[data-p="bordeaux"] i:nth-child(1){background:#f6f5f3}.farbe[data-p="bordeaux"] i:nth-child(2){background:#f3e3e8}.farbe[data-p="bordeaux"] i:nth-child(3){background:#7d2242}
+.farbe[data-p="leinen"] i:nth-child(1){background:#f4f1ec}.farbe[data-p="leinen"] i:nth-child(2){background:#ece7df}.farbe[data-p="leinen"] i:nth-child(3){background:#8a4d50}
+.farbe[data-p="salbei"] i:nth-child(1){background:#f2f3ef}.farbe[data-p="salbei"] i:nth-child(2){background:#e0e9e2}.farbe[data-p="salbei"] i:nth-child(3){background:#56705e}
+.farbe[data-p="schiefer"] i:nth-child(1){background:#f2f3f4}.farbe[data-p="schiefer"] i:nth-child(2){background:#e0e6ec}.farbe[data-p="schiefer"] i:nth-child(3){background:#4b5c6d}
+/* Freigabe-Markierung: ruhig, umrandet, bewusst anders als die Trinkreife-Ampel */
+.marke{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;line-height:1;padding:3px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;background:transparent;font-weight:500}
+.marke::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box}
+.marke.frei{color:var(--ok)} .marke.frei::before{background:currentColor}
+.marke.fragen{color:var(--muted)}
+.marke.reserviert{color:var(--accent)} .marke.reserviert::before{border-radius:1px;background:currentColor}
+.vk-tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg-b{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:99px;padding:6px 12px;font-size:.85rem;cursor:pointer}
+.seg.small .seg-b{padding:4px 9px;font-size:.78rem}
+.seg-b[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.seg-b.frei[aria-pressed="true"]{background:color-mix(in srgb,var(--ok) 14%,var(--surface));border-color:var(--ok);color:var(--ok)}
+.seg-b.fragen[aria-pressed="true"]{background:var(--surface-2);border-color:var(--muted);color:var(--fg)}
+.fl{display:flex;flex-direction:column;max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.fl-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.fl-row:first-child{border-top:0}
+.fl-n{font-weight:500;overflow-wrap:anywhere}

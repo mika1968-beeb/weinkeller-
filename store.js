@@ -4,7 +4,7 @@ const Store = (() => {
   const LS_DATA = "wk-daten-v1", LS_QUEUE = "wk-warteschlange-v1", LS_MODE = "wk-modus-v1";
   const cfg = window.WEINKELLER_CONFIG || {};
   const cloudConfigured = !!(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase);
-  let sb = null, user = null, member = null, members = [], flushing = false, pullTimer = null, channel = null;
+  let sb = null, user = null, member = null, members = [], roles = {}, flushing = false, pullTimer = null, channel = null;
   let data = { orte: {}, weine: {}, flaschen: {} };
   let queue = [];
   let status = { online: navigator.onLine, pending: 0, error: null, lastSync: null };
@@ -53,7 +53,12 @@ const Store = (() => {
     if (!sb || !user) { member = null; return; }
     const { data: ok, error } = await sb.rpc("ist_mitglied");
     member = error ? true : !!ok; // ohne Mitgliederliste (alte Datenbank) wie bisher weiterarbeiten
-    if (member) { const r = await sb.from("mitglieder").select("email").order("email"); members = r.error ? [] : r.data.map(x => x.email); }
+    if (member) {
+      let r = await sb.from("mitglieder").select("email,rolle").order("email");
+      if (r.error) r = await sb.from("mitglieder").select("email").order("email"); // ältere Datenbank ohne Rollen
+      members = r.error ? [] : r.data.map(x => x.email);
+      roles = r.error ? {} : Object.fromEntries(r.data.map(x => [x.email, x.rolle || "verwalter"]));
+    }
   }
   async function pull() {
     if (!sb || !user) return;
@@ -126,6 +131,10 @@ const Store = (() => {
     get user() { return user; },
     get member() { return member; },
     get members() { return members; },
+    get roles() { return roles; },
+    /* Rolle des angemeldeten Kontos: "verwalter" oder "mitglied" (ohne Konto: verwalter) */
+    get rolle() { return user ? (roles[(user.email || "").toLowerCase()] || "verwalter") : "verwalter"; },
+    async setRole(email, rolle) { const { error } = await sb.from("mitglieder").update({ rolle }).eq("email", email); if (error) throw error; await checkMember(); emit(); },
     async addMember(email) { const { error } = await sb.from("mitglieder").insert({ email: email.trim().toLowerCase() }); if (error) throw error; await checkMember(); emit(); },
     async removeMember(email) { const { error } = await sb.from("mitglieder").delete().eq("email", email); if (error) throw error; await checkMember(); emit(); },
     async recheck() { await pull(); flush(); },
@@ -148,7 +157,7 @@ const Store = (() => {
       if (error) throw error; mode = "cloud"; lsSet(LS_MODE, mode);
       return !d.session; // true = E-Mail bestätigen
     },
-    async signOut() { await sb?.auth.signOut(); user = null; member = null; members = []; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
+    async signOut() { await sb?.auth.signOut(); user = null; member = null; members = []; roles = {}; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
     /* Gesamten Bestand ersetzen/ergänzen (Sicherung einspielen) */
     importAll(dump) {
       for (const t of TABLES) for (const [id, v] of Object.entries(dump[t] || {})) {

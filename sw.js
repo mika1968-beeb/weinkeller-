@@ -1,5 +1,5 @@
 /* Offline-Fähigkeit: App-Dateien aus dem Cache, Datenbank-Anfragen immer übers Netz. */
-const VERSION = "wk-7";
+const VERSION = "wk-8";
 const SHELL = ["./", "index.html", "style.css", "app.js", "store.js", "config.js", "manifest.webmanifest", "icons/icon.svg", "icons/apple-touch-icon.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
