@@ -58,7 +58,7 @@ Deno.serve(async (req) => {
 
   // Nur angemeldete Nutzer dieses Projekts
   const auth = req.headers.get("Authorization") ?? "";
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, (Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))!, { global: { headers: { Authorization: auth } } });
   const { data: { user } } = await sb.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (!user) return fail("nicht_angemeldet", 401);
 
