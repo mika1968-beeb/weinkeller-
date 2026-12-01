@@ -1,5 +1,6 @@
 const ART = {weiss:"Weißwein", rot:"Rotwein", rose:"Rosé", schaum:"Schaumwein"};
 const PREISART = {bezahlt:"bezahlt", original:"Originalpreis", recherchiert:"recherchiert", geschenk:"Geschenk"};
+document.documentElement.dataset.palette="torf";
 try{ const p=localStorage.getItem("wk-farbe"); if(p) document.documentElement.dataset.palette=p; }catch(e){}
 const S = {orte:{}, weine:{}, flaschen:{}, tab:(()=>{try{return localStorage.getItem("wk-tab")||"lager";}catch(e){return "lager";}})(), q:"", art:"", open:null, placing:null, loaded:{o:false,w:false,f:false}, err:null, readonly:false};
 let db = Store.db;
@@ -152,14 +153,14 @@ function render(){
   if (needsLogin()){ document.getElementById("tabs").replaceChildren(); const v=document.getElementById("view"); v.replaceChildren(renderLogin()); return; }
   if (Store.user && Store.member===false){ document.getElementById("tabs").replaceChildren(); document.getElementById("view").replaceChildren(renderKeinZugang()); return; }
 
-  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["eingang","Kiste",off.length+nachkaufListe().length],["getrunken","Getrunken"],["mehr","Mehr"]];
+  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["reife","Trinkreife"],["eingang","Kiste",off.length+nachkaufListe().length],["getrunken","Getrunken"],["mehr","Mehr"]];
   const nav = document.getElementById("tabs"); nav.replaceChildren(...tabs.map(([id,l,n])=>h("button",{role:"tab","aria-selected":String(S.tab===id),onclick:()=>{S.tab=id;S.placing=null;try{localStorage.setItem("wk-tab",id);}catch(e){}render();window.scrollTo({top:0});}},l,n?h("span",{class:"badge"},n):null)));
 
   const v = document.getElementById("view"); v.replaceChildren();
   document.getElementById("app").classList.toggle("placing", !!S.placing);
   if (!S.loaded.f){ v.append(h("div",{class:"empty"}, S.err || "Bestand wird geladen …")); return; }
   if (!bottles().length && !["eingang","mehr"].includes(S.tab)){ v.append(h("div",{class:"empty"},"Noch keine Flaschen erfasst. Leg im Tab „Kiste“ die erste Flasche an oder spiel unter „Mehr“ eine Sicherung ein.")); }
-  (({heute:renderHeute, lager:renderLager, liste:renderListe, eingang:renderEingang, getrunken:renderGetrunken, mehr:renderMehr})[S.tab]||renderLager)(v);
+  (({heute:renderHeute, lager:renderLager, liste:renderListe, reife:renderReife, eingang:renderEingang, getrunken:renderGetrunken, mehr:renderMehr})[S.tab]||renderLager)(v);
   document.querySelector(".banner")?.remove();
   if (S.placing){
     const f = S.flaschen[S.placing], w = f?wein(f):{};
@@ -395,7 +396,7 @@ function openWine(wid){
     istVerwalter()?freigabeWahl(wid,()=>{close();openWine(wid);}):(freigabe(w)?grp(row("Freigabe",FREIGABE_LANG[freigabe(w)],h("span",{style:"margin-left:8px"},marke(w)))):null),
     grp(row("Land",w.land,flagge(w.land)?h("span",{class:"flag",style:"margin-left:8px"},flagge(w.land)):null),row("Region",w.region),row("Rebsorte",w.rebsorte)),
     grp(row("Weinart",ART[w.art],h("i",{class:"dot c-"+w.art,style:"margin:0 0 0 8px"})),row("Art",PERLAGE[perlage(w)])),
-    grp(row("Trinkbar ab",w.trinkVon?String(w.trinkVon):null,w.geschaetzt?h("span",{class:"est"},"Schätzung"):null),row("Trinkbar bis",w.trinkBis?String(w.trinkBis):null,reife(w)?h("span",{style:"margin-left:8px"},ampel(w)):null),row("Temperatur",w.temperatur),row("Passt zu",w.speisen)),
+    grp(row("Trinkbar ab",w.trinkVon?String(w.trinkVon):null,w.geschaetzt?h("span",{class:"est"},"Schätzung"):null),row("Trinkbar bis",w.trinkBis?String(w.trinkBis):null,reife(w)?h("span",{style:"margin-left:8px"},ampel(w)):null),row("Einschätzung",reifeText(w)),row("Temperatur",w.temperatur),row("Passt zu",w.speisen)),
     grp(row("Alkohol",w.alkohol!=null&&w.alkohol!==""?String(w.alkohol).replace(".",",")+" %":null),row("Flaschengröße",groesse(w)),row("Flaschenform",FORMEN[form(w)].l+" · etwa "+cm(durchmesser(w))),row("Gekauft bei",w.haendler),row("Preis",w.preis!=null?eur(w.preis)+(w.preisart?" ("+PREISART[w.preisart]+")":""):null)),
     w.notiz?h("div",{class:"dgroup"},h("div",{class:"drow",style:"display:block"},h("div",{class:"dl",style:"margin-bottom:4px"},"Notiz"),h("div",{style:"white-space:pre-wrap"},w.notiz))):null,
     lx.length?h("div",{class:"lex"},lx.map(([k,t])=>h("div",{},h("b",{},k.replace(/\b\w/g,c=>c.toUpperCase())+": "),t))):null,
@@ -687,6 +688,68 @@ function nachkaufPanel(){
   return p;
 }
 
+/* ---------- Trinkreife ---------- */
+const PHASEN=[["lagern","darf noch reifen"],["reif","trinkreif"],["bald","bald genießen"],["ueber","über dem Höhepunkt"],["ohne","ohne Angabe"]];
+const phase = w => reife(w)?.[0] || "ohne";
+const hoehepunkt = w => (w.trinkVon && w.trinkBis && w.trinkBis>w.trinkVon) ? Math.round(w.trinkVon+(w.trinkBis-w.trinkVon)*0.6) : null;
+const jahre = n => n+(n===1?" Jahr":" Jahre");
+function reifeText(w){
+  const r=phase(w), hp=hoehepunkt(w);
+  if(r==="ohne") return null;
+  if(r==="lagern") return "Ab "+w.trinkVon+" trinkreif, also noch "+jahre(w.trinkVon-YEAR)+" Geduld."+(hp?" Höhepunkt etwa "+hp+".":"");
+  if(r==="reif") return hp&&hp>YEAR ? "Schon schön zu trinken und wird noch besser. Höhepunkt etwa "+hp+", trinkreif bis "+w.trinkBis+"." : hp===YEAR ? "Gerade auf dem Höhepunkt. Trinkreif bis "+w.trinkBis+"." : "Auf dem Höhepunkt oder knapp danach. Trinkreif bis "+w.trinkBis+".";
+  if(r==="bald") return w.trinkBis===YEAR ? "Am besten noch dieses Jahr genießen." : "Am besten bis Ende "+w.trinkBis+" genießen.";
+  return "Seit "+(w.trinkBis+1)+" über dem Höhepunkt. Bald öffnen, besser wird er nicht mehr.";
+}
+const bestand = () => bottles().filter(f=>f.status==="eingelagert"||f.status==="eingang");
+function renderReife(v){
+  const gruppen=groupByWine(bestand());
+  const box=h("div",{style:"display:flex;flex-direction:column;gap:16px"});
+  box.append(h("div",{},h("h2",{},"Trinkreife"),h("p",{class:"muted",style:"margin:4px 0 0"},"Wann deine Weine am schönsten sind. Gezählt werden alle Flaschen im Kühlschrank, im Regal und in der Kiste.")));
+  // Übersicht nach Phase
+  const n=k=>gruppen.filter(g=>phase(g.w)===k).reduce((s,g)=>s+g.fs.length,0), total=gruppen.reduce((s,g)=>s+g.fs.length,0)||1;
+  const leiste=h("div",{class:"rf-leiste",role:"img","aria-label":PHASEN.map(([k,l])=>n(k)+" "+l).join(", ")},PHASEN.filter(([k])=>n(k)).map(([k])=>h("i",{class:"rf-"+k,style:"flex:"+n(k)})));
+  const chips=h("div",{class:"toolbar"},PHASEN.filter(([k])=>n(k)).map(([k,l])=>h("button",{class:"filter rf-chip","aria-pressed":String(S.reifeF===k),onclick:()=>{S.reifeF=S.reifeF===k?null:k;render();}},h("i",{class:"rf-"+k}),l+" ",h("b",{},String(n(k))))));
+  box.append(h("section",{class:"panel"},leiste,chips));
+  // Jetzt dran
+  const dran=(titel,list)=>{ if(!list.length) return; const p=h("section",{class:"panel"},h("h2",{},titel,h("span",{class:"badge"},list.reduce((s,g)=>s+g.fs.length,0))));
+    p.append(h("div",{class:"list"},list.map(g=>h("button",{class:"row",onclick:()=>openWine(g.wid)},h("i",{class:"dot c-"+g.w.art}),h("div",{class:"t"},h("div",{class:"n"},(erzeuger(g.w)?erzeuger(g.w)+" ":"")+weinname(g.w)+(g.w.jahrgang?" "+g.w.jahrgang:"")),h("div",{class:"s"},reifeText(g.w))),h("span",{class:"code muted",style:"font-size:.78rem;text-align:right"},[...new Set(g.fs.map(code))].slice(0,3).join(" "))))));
+    box.append(p); };
+  const nachBis=(a,b)=>a.w.trinkBis-b.w.trinkBis||a.w.name.localeCompare(b.w.name,"de");
+  if(!S.reifeF){
+    dran("Dieses Jahr dran",gruppen.filter(g=>g.w.trinkBis&&g.w.trinkBis<=YEAR).sort(nachBis));
+    dran("Nächstes Jahr dran",gruppen.filter(g=>g.w.trinkBis===YEAR+1).sort(nachBis));
+  }
+  // Zeitleiste
+  const mitF=gruppen.filter(g=>g.w.trinkBis&&(!S.reifeF||phase(g.w)===S.reifeF)).sort(nachBis);
+  if(mitF.length){
+    const start=YEAR-1, ende=Math.min(YEAR+14,Math.max(YEAR+4,...mitF.map(g=>g.w.trinkBis))), span=ende-start+1;
+    const pos=y=>(Math.min(Math.max(y,start),ende+1)-start)/span*100;
+    const achse=h("div",{class:"rf-achse"},Array.from({length:span},(_,i)=>start+i).filter(y=>(y-start)%(span>10?2:1)===0).map(y=>h("span",{style:"left:"+pos(y)+"%"},"’"+String(y).slice(2))));
+    const heute=pos(YEAR)+(100/span)/2;
+    const zeilen=mitF.map(g=>{ const w=g.w, von=w.trinkVon||w.trinkBis, hp=hoehepunkt(w);
+      return h("button",{class:"rf-zeile",onclick:()=>openWine(g.wid)},
+        h("div",{class:"rf-name"},h("span",{},(erzeuger(w)?erzeuger(w)+" ":"")+weinname(w)+(w.jahrgang?" "+w.jahrgang:"")),h("span",{class:"muted"},g.fs.length>1?g.fs.length+"×":"")),
+        h("div",{class:"rf-spur"},h("i",{class:"rf-heute",style:"left:"+heute+"%"}),
+          h("i",{class:"rf-balken rf-"+phase(w),style:"left:"+pos(von)+"%;width:"+Math.max(2,pos(w.trinkBis+1)-pos(von))+"%"}),
+          hp&&hp>=start&&hp<=ende?h("i",{class:"rf-hp",title:"Höhepunkt etwa "+hp,style:"left:"+(pos(hp)+(100/span)/2)+"%"}):null)); });
+    box.append(h("section",{class:"panel"},h("h2",{},"Zeitleiste"),h("p",{class:"muted",style:"margin:0;font-size:.85rem"},"Jeder Balken zeigt, von wann bis wann ein Wein trinkreif ist. Der Punkt markiert den ungefähren Höhepunkt, die Linie das heutige Jahr."),achse,h("div",{class:"rf-zeilen"},zeilen)));
+  }
+  // Ohne Angabe
+  const ohne=gruppen.filter(g=>!g.w.trinkBis);
+  if(ohne.length&&(!S.reifeF||S.reifeF==="ohne")) box.append(h("section",{class:"panel"},h("h2",{},"Ohne Angabe"),h("p",{class:"muted",style:"margin:0"},"Bei diesen Weinen fehlt das Trinkfenster. Tipp auf einen Wein und dann auf „Ändern“, um es einzutragen. Oft steht es auf der Rechnung oder beim Händler."),
+    h("div",{class:"list"},ohne.map(g=>h("button",{class:"row",onclick:()=>openWine(g.wid)},h("i",{class:"dot c-"+g.w.art}),h("div",{class:"t"},h("div",{class:"n"},g.w.name+(g.w.jahrgang?" "+g.w.jahrgang:""))),h("span",{class:"muted"},g.fs.length+"×"))))));
+  // Gut zu wissen
+  box.append(h("details",{class:"panel rf-wissen"},h("summary",{},h("h2",{style:"display:inline"},"Gut zu wissen")),
+    h("p",{},h("b",{},"Darf noch reifen: "),"Der Wein ist noch verschlossen. Gerbstoff und Säure wirken kantig, die Frucht hält sich zurück. Geduld lohnt sich."),
+    h("p",{},h("b",{},"Trinkreif: "),"Frucht, Säure und Gerbstoff sind im Gleichgewicht. Ab jetzt macht er Freude, und bis zum Höhepunkt wird er oft noch runder."),
+    h("p",{},h("b",{},"Bald genießen: "),"Das Ende des Fensters naht. Der Wein ist meist noch schön, aber die Frucht beginnt nachzulassen."),
+    h("p",{},h("b",{},"Über dem Höhepunkt: "),"Die Frucht wird leiser, es kommen Noten von Trockenobst, Leder oder Sherry. Manche mögen das, ein Gewinn ist es aber selten mehr."),
+    h("p",{},h("b",{},"Faustregeln: "),"Die meisten Weiß- und Roséweine und einfacher Prosecco sind für die ersten zwei bis drei Jahre gemacht. Kräftige Rotweine wie Barolo, Brunello oder Bordeaux brauchen oft fünf Jahre und mehr. Konstant kühl, dunkel und liegend gelagert reifen Weine am schönsten."),
+    h("p",{class:"muted",style:"font-size:.85rem"},"Die Trinkfenster sind Schätzungen aus Händlerangaben und typischen Werten. Dein Gaumen entscheidet.")));
+  v.append(box);
+}
+
 /* ---------- Statistik ---------- */
 function balken(rows, max){ return h("div",{class:"stat-rows"},rows.map(([l,n,extra])=>h("div",{class:"stat-row"},h("span",{class:"stat-l"},l),h("span",{class:"stat-bar"},h("i",{style:"width:"+Math.max(4,Math.round(n/max*100))+"%"})),h("span",{class:"stat-n"},extra??n)))); }
 function rebsorten(w){ let t=String(w.rebsorte||""); const m=t.match(/\(([^)]*)\)/); if(m) t=m[1]; return t.split(/,|\/| und | & /).map(s=>s.replace(/u\. ?a\.|usw\.?/g,"").trim()).filter(s=>s&&!/^cuv[eé]e$/i.test(s)); }
@@ -758,7 +821,7 @@ function mitgliederPanel(){
   p.append(h("form",{class:"toolbar",onsubmit:async e=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; try{await Store.addMember(v); toast(v+" hinzugefügt"); render();}catch(err){toast(/duplicate/i.test(err.message)?"Ist schon Mitglied.":"Das hat nicht geklappt.");}}},inp,h("button",{class:"btn primary",type:"submit"},"Hinzufügen")));
   return p;
 }
-const FARBEN=[["bordeaux","Bordeaux","bisher"],["leinen","Leinen","warm und weich"],["salbei","Salbei","ruhig und grün"],["schiefer","Schiefer","kühl und klar"],["torf","Torf","gedeckt und erdig"],["abend","Kaminabend","dunkel und warm"]];
+const FARBEN=[["bordeaux","Bordeaux","klassisch und kräftig"],["leinen","Leinen","warm und weich"],["salbei","Salbei","ruhig und grün"],["schiefer","Schiefer","kühl und klar"],["torf","Torf","gedeckt und erdig"],["abend","Kaminabend","dunkel und warm"]];
 function farbeSetzen(id){
   document.documentElement.dataset.palette=id;
   try{localStorage.setItem("wk-farbe",id);}catch(e){}
@@ -766,7 +829,7 @@ function farbeSetzen(id){
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{ if(!m.media||matchMedia(m.media).matches) m.content=bg; });
 }
 function farbenPanel(){
-  const cur=document.documentElement.dataset.palette||"bordeaux";
+  const cur=document.documentElement.dataset.palette||"torf";
   return h("section",{class:"panel"},h("h2",{},"Farben"),h("p",{class:"muted",style:"margin:0"},"Gilt für dieses Gerät. Hell und dunkel richten sich nach deinem iPhone."),
     h("div",{class:"farben"},FARBEN.map(([id,l,s])=>h("button",{type:"button",class:"farbe","data-p":id,"aria-pressed":String(cur===id),onclick:()=>{farbeSetzen(id);render();}},
       h("span",{class:"farbe-sw"},h("i"),h("i"),h("i")),h("b",{},l),h("span",{class:"muted"},s)))));
@@ -804,7 +867,7 @@ function renderMehr(v){
     }},"Sicherung einspielen")));
   box.append(backup);
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
-  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 10")));
+  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 11")));
   v.append(box);
 }
 

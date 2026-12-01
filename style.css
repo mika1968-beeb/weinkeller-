@@ -201,3 +201,23 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .farbe[data-p="abend"] i:nth-child(1){background:#221e1b}.farbe[data-p="abend"] i:nth-child(2){background:#3f2d2a}.farbe[data-p="abend"] i:nth-child(3){background:#c58c84}
 .signatur{display:flex;flex-direction:column;align-items:center;gap:2px;padding:18px 0 6px;font-size:.75rem}
 .sig-made{font-family:var(--f-display);font-size:.95rem;font-weight:500;letter-spacing:.04em;color:var(--muted)}
+/* Trinkreife */
+.rf-leiste{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px;background:var(--surface-2)}
+.rf-leiste i{display:block;height:100%}
+.rf-lagern{background:color-mix(in srgb,var(--muted) 55%,var(--surface))} .rf-reif{background:var(--ok)} .rf-bald{background:var(--warn)} .rf-ueber{background:var(--rot)} .rf-ohne{background:var(--line)}
+.rf-chip{display:inline-flex;align-items:center;gap:6px}
+.rf-chip i{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.rf-chip b{font-variant-numeric:tabular-nums}
+.rf-achse{position:relative;height:16px;margin-left:0;font-size:.7rem;color:var(--muted);font-family:var(--f-code)}
+.rf-achse span{position:absolute;top:0;transform:translateX(2px)}
+.rf-zeilen{display:flex;flex-direction:column}
+.rf-zeile{display:flex;flex-direction:column;gap:4px;padding:8px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;color:inherit;font:inherit;width:100%}
+.rf-zeile:first-child{border-top:0}
+.rf-name{display:flex;justify-content:space-between;gap:8px;font-size:.85rem}
+.rf-name span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-spur{position:relative;height:10px;background:var(--surface-2);border-radius:99px}
+.rf-balken{position:absolute;top:0;bottom:0;border-radius:99px;opacity:.85}
+.rf-heute{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--fg);opacity:.5;border-radius:1px;z-index:1}
+.rf-hp{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--surface);border:2px solid var(--fg);box-sizing:border-box;z-index:2}
+.rf-wissen summary{cursor:pointer;list-style-position:outside}
+.rf-wissen p{margin:8px 0 0;line-height:1.5}
