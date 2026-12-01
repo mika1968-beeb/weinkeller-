@@ -107,7 +107,7 @@ function h(tag, attrs, ...kids){
   return el;
 }
 const eur = n => n==null ? "–" : n.toLocaleString("de-DE",{style:"currency",currency:"EUR"});
-const code = f => !f.ort ? "Ablage" : f.ort + "-" + f.fach + (f.platz ? "-" + f.platz : "");
+const code = f => !f.ort ? "Kiste" : f.ort + "-" + f.fach + (f.platz ? "-" + f.platz : "");
 const wein = f => S.weine[f.wein] || {name:"Unbekannter Wein", art:"rot"};
 const jg = w => w.jahrgang || "o. Jg.";
 const norm = t => String(t??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ");
@@ -142,7 +142,7 @@ function renderStats(){
   const st = document.getElementById("stats"); st.replaceChildren();
   if (needsLogin()) return;
   if (S.loaded.f){
-    st.append(h("span",{},h("b",{},lager.length)," im Keller"), h("span",{},h("b",{},off.length)," in der Ablage"), h("span",{},h("b",{},dr.length)," getrunken"), h("span",{},h("b",{},lager.filter(f=>{const w=wein(f);return w.trinkBis&&w.trinkBis<=YEAR+1;}).length)," bald trinken"), h("span",{},"Wert im Keller ",h("b",{},eur(wert))), syncBadge());
+    st.append(h("span",{},h("b",{},lager.length)," im Keller"), h("span",{},h("b",{},off.length)," in der Kiste"), h("span",{},h("b",{},dr.length)," getrunken"), h("span",{},h("b",{},lager.filter(f=>{const w=wein(f);return w.trinkBis&&w.trinkBis<=YEAR+1;}).length)," bald trinken"), h("span",{},"Wert im Keller ",h("b",{},eur(wert))), syncBadge());
   } else st.append(h("span",{}, S.err || "Bestand wird geladen …"));
 }
 const needsLogin = () => S.loaded.f && Store.cloudConfigured && Store.mode!=="lokal" && !Store.user;
@@ -152,18 +152,18 @@ function render(){
   if (needsLogin()){ document.getElementById("tabs").replaceChildren(); const v=document.getElementById("view"); v.replaceChildren(renderLogin()); return; }
   if (Store.user && Store.member===false){ document.getElementById("tabs").replaceChildren(); document.getElementById("view").replaceChildren(renderKeinZugang()); return; }
 
-  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["eingang","Ablage",off.length+nachkaufListe().length],["getrunken","Getrunken"],["mehr","Mehr"]];
+  const tabs = [["heute","Heute"],["lager","Lager"],["liste","Weine"],["eingang","Kiste",off.length+nachkaufListe().length],["getrunken","Getrunken"],["mehr","Mehr"]];
   const nav = document.getElementById("tabs"); nav.replaceChildren(...tabs.map(([id,l,n])=>h("button",{role:"tab","aria-selected":String(S.tab===id),onclick:()=>{S.tab=id;S.placing=null;try{localStorage.setItem("wk-tab",id);}catch(e){}render();window.scrollTo({top:0});}},l,n?h("span",{class:"badge"},n):null)));
 
   const v = document.getElementById("view"); v.replaceChildren();
   document.getElementById("app").classList.toggle("placing", !!S.placing);
   if (!S.loaded.f){ v.append(h("div",{class:"empty"}, S.err || "Bestand wird geladen …")); return; }
-  if (!bottles().length && !["eingang","mehr"].includes(S.tab)){ v.append(h("div",{class:"empty"},"Noch keine Flaschen erfasst. Leg im Tab „Ablage“ die erste Flasche an oder spiel unter „Mehr“ eine Sicherung ein.")); }
+  if (!bottles().length && !["eingang","mehr"].includes(S.tab)){ v.append(h("div",{class:"empty"},"Noch keine Flaschen erfasst. Leg im Tab „Kiste“ die erste Flasche an oder spiel unter „Mehr“ eine Sicherung ein.")); }
   (({heute:renderHeute, lager:renderLager, liste:renderListe, eingang:renderEingang, getrunken:renderGetrunken, mehr:renderMehr})[S.tab]||renderLager)(v);
   document.querySelector(".banner")?.remove();
   if (S.placing){
     const f = S.flaschen[S.placing], w = f?wein(f):{};
-    document.body.append(h("div",{class:"banner",role:"status"}, h("div",{style:"min-width:0"},h("b",{},"Platz wählen: "), w.name+" "+jg(w)), h("div",{style:"display:flex;gap:6px;flex:0 0 auto"},f?.ort?h("button",{class:"btn small",onclick:async()=>{const id=S.placing,alt=code(f);S.placing=null;try{await write(id,{ort:null,fach:null,platz:null,status:"eingang",zuletzt:alt});toast("Liegt jetzt in der Ablage");}catch(e){} render();}},"In die Ablage"):null,h("button",{class:"btn small",onclick:()=>{S.placing=null;render();}},"Abbrechen"))));
+    document.body.append(h("div",{class:"banner",role:"status"}, h("div",{style:"min-width:0"},h("b",{},"Platz wählen: "), w.name+" "+jg(w)), h("div",{style:"display:flex;gap:6px;flex:0 0 auto"},f?.ort?h("button",{class:"btn small",onclick:async()=>{const id=S.placing,alt=code(f);S.placing=null;try{await write(id,{ort:null,fach:null,platz:null,status:"eingang",zuletzt:alt});toast("Liegt jetzt in der Kiste");}catch(e){} render();}},"In die Kiste"):null,h("button",{class:"btn small",onclick:()=>{S.placing=null;render();}},"Abbrechen"))));
   }
 }
 
@@ -278,7 +278,7 @@ function renderListe(v){
         h("div",{class:"wrow-r"},
           h("div",{class:"wrow-n"},String(fs.length)),
           marke(w),
-          ein?h("div",{class:"wrow-ein"},ein+" in der Ablage"):null,
+          ein?h("div",{class:"wrow-ein"},ein+" in der Kiste"):null,
           w.preis!=null?h("div",{class:"wrow-p"},eur(w.preis)):null,
           h("div",{class:"wrow-icons"},h("i",{class:"dot c-"+w.art,style:"margin:0"}),flagge(w.land)?h("span",{class:"flag",title:w.land},flagge(w.land)):null),
           h("div",{class:"wrow-g"},groesse(w).replace(" (Magnum)","")))));
@@ -304,14 +304,14 @@ function renderEingang(v){
           h("button",{class:"btn small primary",onclick:()=>{S.placing=f.id;S.tab="lager";render();window.scrollTo({top:0});}},"Einlagern"))));
     }
     box.append(l);
-  } else box.append(h("div",{class:"empty"},"Die Ablage ist leer. Hier liegen Flaschen, die noch keinen festen Platz haben: neu gekaufte, bestellte oder aus dem Regal genommene."));
+  } else box.append(h("div",{class:"empty"},"Die Kiste ist leer. Hier stehen Flaschen, die noch keinen festen Platz haben: neu gekaufte, bestellte oder aus dem Regal genommene."));
   box.prepend(nachkaufPanel());
   box.append(neuForm());
   v.append(box);
 }
 
 function neuForm(){
-  const p = h("section",{class:"panel"},h("h2",{},"Flaschen hinzufügen"),h("p",{class:"muted",style:"margin:0"},"Der Wein wird einmal angelegt, die Flaschen landen in der Ablage."));
+  const p = h("section",{class:"panel"},h("h2",{},"Flaschen hinzufügen"),h("p",{class:"muted",style:"margin:0"},"Der Wein wird einmal angelegt, die Flaschen landen in der Kiste."));
   const form = h("form",{class:"grid",onsubmit:async e=>{
     e.preventDefault(); const fd=new FormData(form);
     const n = Math.max(1,Math.min(48,+fd.get("anzahl")||1));
@@ -320,7 +320,7 @@ function neuForm(){
     try{
       await db.doc("weine/"+wid).set({name:fd.get("name").trim(),jahrgang:fd.get("jahrgang")?+fd.get("jahrgang"):null,art:fd.get("art"),rebsorte:fd.get("rebsorte").trim(),land:fd.get("land").trim(),region:fd.get("region").trim(),preis,preisart:preis==null?null:fd.get("preisart")});
       for (let i=0;i<n;i++) await db.collection("flaschen").add({wein:wid,ort:null,fach:null,platz:null,status:fd.get("status"),alterCode:null,getrunkenAm:null});
-      form.reset(); toast(n+(n===1?" Flasche":" Flaschen")+" in der Ablage");
+      form.reset(); toast(n+(n===1?" Flasche":" Flaschen")+" in der Kiste");
     }catch(e){ toast("Speichern hat nicht geklappt."); }
   }},
     h("label",{class:"wide"},"Wein",h("input",{id:"n-name",name:"name",required:true,placeholder:"Erzeuger – Wein"})),
@@ -407,7 +407,7 @@ function openWine(wid){
       [f.essen?"zu "+f.essen:null,f.anlass].filter(Boolean).length?h("div",{class:"muted",style:"margin-top:2px;font-size:.85rem"},[f.essen?"zu "+f.essen:null,f.anlass].filter(Boolean).join(" · ")):null,
       f.notiz?h("div",{class:"muted",style:"margin-top:2px"},f.notiz):null))):h("p",{class:"muted",style:"margin:0"},"Noch nicht verkostet."),
     h("div",{class:"actions"},h("button",{class:"btn primary",onclick:()=>{close();openEdit(wid);}},"Ändern"),
-      h("button",{class:"btn",onclick:async()=>{await db.collection("flaschen").add({wein:wid,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr in der Ablage");close();openWine(wid);}},"+1 Flasche"),
+      h("button",{class:"btn",onclick:async()=>{await db.collection("flaschen").add({wein:wid,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr in der Kiste");close();openWine(wid);}},"+1 Flasche"),
       w.nachkaufen&&!w.nachkaufen.erledigt?h("button",{class:"btn",onclick:async()=>{await db.doc("weine/"+wid).update({nachkaufen:null});toast("Von der Nachkaufliste genommen");close();openWine(wid);}},"Von Nachkaufliste nehmen"):h("button",{class:"btn",onclick:async()=>{await merkeNachkauf(wid,false);toast("Auf der Nachkaufliste");close();openWine(wid);}},"Nachkaufen"),
       h("button",{class:"btn",onclick:()=>close()},"Schließen")));
   const close=modal(erzeuger(w)?erzeuger(w)+" "+weinname(w):w.name, content);
@@ -489,7 +489,7 @@ function importPanel(){
     p.append(h("p",{class:"muted",style:"margin:0"}, Store.mode==="lokal" ? "Der Foto-Import braucht die Online-Datenbank. Richte sie unter „Mehr“ ein und melde dich an." : "Der Foto-Import braucht eine Internetverbindung."));
     return p;
   }
-  p.append(h("p",{class:"muted",style:"margin:0"},"Fotografiere ein Etikett, eine Rechnung oder einen Lieferschein. Claude liest die Weine aus, du prüfst alles und übernimmst es in die Ablage. Trinkreife, Temperatur und Speisen sind Schätzungen."));
+  p.append(h("p",{class:"muted",style:"margin:0"},"Fotografiere ein Etikett, eine Rechnung oder einen Lieferschein. Claude liest die Weine aus, du prüfst alles und übernimmst es in die Kiste. Trinkreife, Temperatur und Speisen sind Schätzungen."));
   const file = h("input",{type:"file",id:"imp-file",accept:"image/*",multiple:true});
   const status = h("p",{class:"muted",style:"margin:0",role:"status"});
   const out = h("div",{style:"display:flex;flex-direction:column;gap:10px"});
@@ -500,7 +500,7 @@ function importPanel(){
       const items = await Claude.fotos([...file.files].slice(0,4));
       if (!Array.isArray(items) || !items.length){ status.textContent="Auf dem Foto wurde kein Wein erkannt. Versuch es mit einem schärferen Bild."; return; }
       status.textContent = items.length+(items.length===1?" Wein erkannt.":" Weine erkannt.")+" Bitte prüfen und übernehmen.";
-      out.append(...items.slice(0,40).map(importItem), h("button",{class:"btn primary",onclick:e=>saveImport(out,e.currentTarget,status)},"In die Ablage übernehmen"));
+      out.append(...items.slice(0,40).map(importItem), h("button",{class:"btn primary",onclick:e=>saveImport(out,e.currentTarget,status)},"In die Kiste übernehmen"));
     }catch(e){
       status.textContent = CLAUDE_FEHLER[e?.code] || "Das Auslesen hat nicht geklappt. Versuch es noch einmal.";
     }finally{ go.disabled=false; }
@@ -541,7 +541,7 @@ async function saveImport(out, btn, status){
       const k=Math.max(1,Math.min(48,num("anzahl")||1));
       for (let i=0;i<k;i++){ await db.collection("flaschen").add({wein:wid,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null}); n++; }
     }
-    out.replaceChildren(); status.textContent=""; toast(n+(n===1?" Flasche":" Flaschen")+" in der Ablage");
+    out.replaceChildren(); status.textContent=""; toast(n+(n===1?" Flasche":" Flaschen")+" in der Kiste");
   }catch(e){ btn.disabled=false; toast("Speichern hat nicht geklappt."); }
 }
 
@@ -567,13 +567,13 @@ function openSheet(id){
   if (f.status==="eingelagert"){
     acts.append(h("button",{class:"btn primary",onclick:async()=>{close();try{await write(id,{status:"getrunken",getrunkenAm:new Date().toISOString(),zuletzt:code(f),ort:null,fach:null,platz:null});pruefeNachkauf(f.wein);openRate(id);}catch(e){}}},"Getrunken & bewerten"),
       h("button",{class:"btn",onclick:()=>{close();S.placing=id;S.tab="lager";render();}},"Umlagern"),
-      h("button",{class:"btn",onclick:async()=>{close();try{await write(id,{ort:null,fach:null,platz:null,status:"eingang",zuletzt:code(f)});toast("Aus "+code(f)+" genommen, liegt jetzt in der Ablage");}catch(e){}}},"In die Ablage"));
+      h("button",{class:"btn",onclick:async()=>{close();try{await write(id,{ort:null,fach:null,platz:null,status:"eingang",zuletzt:code(f)});toast("Aus "+code(f)+" genommen, liegt jetzt in der Kiste");}catch(e){}}},"In die Kiste"));
   } else if (f.status==="getrunken"){
     acts.append(h("button",{class:"btn",onclick:()=>{close();openRate(id);}},f.bewertung?"Bewertung ändern":"Bewerten"),
-      h("button",{class:"btn",onclick:async()=>{close();try{await write(id,{status:"eingang",getrunkenAm:null});toast("Zurück in der Ablage");}catch(e){}}},"Doch nicht getrunken"));
+      h("button",{class:"btn",onclick:async()=>{close();try{await write(id,{status:"eingang",getrunkenAm:null});toast("Zurück in der Kiste");}catch(e){}}},"Doch nicht getrunken"));
   }
   acts.append(h("button",{class:"btn",onclick:()=>{close();openWine(f.wein);}},"Alle Infos zum Wein"),
-    h("button",{class:"btn",onclick:async()=>{try{await db.collection("flaschen").add({wein:f.wein,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr in der Ablage");}catch(e){toast("Speichern hat nicht geklappt.");}}},"+1 Flasche"));
+    h("button",{class:"btn",onclick:async()=>{try{await db.collection("flaschen").add({wein:f.wein,ort:null,fach:null,platz:null,status:"eingang",alterCode:null,getrunkenAm:null});toast("Eine Flasche mehr in der Kiste");}catch(e){toast("Speichern hat nicht geklappt.");}}},"+1 Flasche"));
   if (Claude.available() && !w.trinkBis) acts.append(h("button",{class:"btn",onclick:async e=>{
     const b=e.currentTarget; b.disabled=true; b.textContent="Claude schätzt …";
     try{
@@ -758,7 +758,7 @@ function mitgliederPanel(){
   p.append(h("form",{class:"toolbar",onsubmit:async e=>{e.preventDefault(); const v=inp.value.trim(); if(!v) return; try{await Store.addMember(v); toast(v+" hinzugefügt"); render();}catch(err){toast(/duplicate/i.test(err.message)?"Ist schon Mitglied.":"Das hat nicht geklappt.");}}},inp,h("button",{class:"btn primary",type:"submit"},"Hinzufügen")));
   return p;
 }
-const FARBEN=[["bordeaux","Bordeaux","bisher"],["leinen","Leinen","warm und weich"],["salbei","Salbei","ruhig und grün"],["schiefer","Schiefer","kühl und klar"]];
+const FARBEN=[["bordeaux","Bordeaux","bisher"],["leinen","Leinen","warm und weich"],["salbei","Salbei","ruhig und grün"],["schiefer","Schiefer","kühl und klar"],["torf","Torf","gedeckt und erdig"],["abend","Kaminabend","dunkel und warm"]];
 function farbeSetzen(id){
   document.documentElement.dataset.palette=id;
   try{localStorage.setItem("wk-farbe",id);}catch(e){}
@@ -803,8 +803,8 @@ function renderMehr(v){
       }catch(err){ toast("Das ist keine gültige Weinkeller-Sicherung."); }
     }},"Sicherung einspielen")));
   box.append(backup);
-  box.append(h("p",{class:"muted",style:"margin:0;font-size:.75rem"},"App-Version 9"));
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
+  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 10")));
   v.append(box);
 }
 
