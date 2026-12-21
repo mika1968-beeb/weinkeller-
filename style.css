@@ -170,7 +170,9 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .farbe[data-p="salbei"] i:nth-child(1){background:#f2f3ef}.farbe[data-p="salbei"] i:nth-child(2){background:#e0e9e2}.farbe[data-p="salbei"] i:nth-child(3){background:#56705e}
 .farbe[data-p="schiefer"] i:nth-child(1){background:#f2f3f4}.farbe[data-p="schiefer"] i:nth-child(2){background:#e0e6ec}.farbe[data-p="schiefer"] i:nth-child(3){background:#4b5c6d}
 /* Freigabe-Markierung: ruhig, umrandet, bewusst anders als die Trinkreife-Ampel */
-.marke{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;line-height:1;padding:3px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;background:transparent;font-weight:500}
+.marke{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;line-height:1;padding:3px 7px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;background:transparent;font-weight:500;max-width:15em;box-sizing:border-box}
+.marke>span{overflow:hidden;text-overflow:ellipsis}
+.btn.warnen{border-color:var(--accent);color:var(--accent);font-weight:600}
 .marke::before{content:"";width:6px;height:6px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box}
 .marke.frei{color:var(--ok)} .marke.frei::before{background:currentColor}
 .marke.fragen{color:var(--muted)}
