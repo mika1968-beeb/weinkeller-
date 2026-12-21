@@ -89,6 +89,8 @@ form.grid input,form.grid select{padding:8px 10px;border:1px solid var(--line);b
 .pill.bestellt{color:var(--warn)} .pill.eingang{color:var(--ok)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:.9rem}
 .pill.reif{color:var(--ok)} .pill.bald{color:var(--warn)} .pill.ueber{color:var(--rot)} .pill.lagern{color:var(--muted)}
+.pill.offen-gut{color:var(--ok)} .pill.offen-bald{color:var(--warn)} .pill.offen-alt{color:var(--rot)}
+.offen-k{cursor:default;border-color:var(--accent-soft)}
 .est{font-size:.72rem;color:var(--muted);margin-left:6px}
 .imp-item{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .imp-item label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--fg);font-weight:500}
