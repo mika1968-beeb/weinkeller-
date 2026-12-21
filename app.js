@@ -187,9 +187,9 @@ const FREIGABE = {frei:"frei", fragen:"lieber fragen", reserviert:"reserviert"};
 const AROMEN_WEISS = [[1,"Zitrone"],[2,"Grapefruit"],[4,"Ananas"],[6,"Litschi"],[8,"Muskat"],[10,"Birne"],[24,"Weißdorn"],[27,"Honig"],[37,"Johannisbeerknospe"],[47,"Butter"],[48,"Röstbrot"],[50,"Geröstete Haselnuss"]];
 const AROMEN_ROT = [[12,"Erdbeere"],[13,"Himbeere"],[15,"Schwarze Johannisbeere"],[17,"Brombeere"],[18,"Kirsche"],[29,"Veilchen"],[30,"Grüne Paprika"],[32,"Trüffel"],[36,"Lakritz"],[40,"Vanille"],[43,"Pfeffer"],[54,"Rauchig"]];
 const AROMA = Object.fromEntries([...AROMEN_WEISS,...AROMEN_ROT]);
-const NASEN = ["Mika","Steffi"];
+const NASEN = ["Mika","Stephi"];
 const aromaName = n => AROMA[n] || String(n);
-/* Wer hat was gerochen: „Beide: Kirsche · Mika: Veilchen · Steffi: Pfeffer“ */
+/* Wer hat was gerochen: „Beide: Kirsche · Mika: Veilchen · Stephi: Pfeffer“ */
 function aromenText(f){
   const a=f.aromen||{}, wer=NASEN.filter(n=>(a[n]||[]).length).concat(Object.keys(a).filter(n=>!NASEN.includes(n)&&(a[n]||[]).length));
   if(!wer.length) return "";
