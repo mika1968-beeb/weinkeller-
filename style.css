@@ -89,6 +89,8 @@ form.grid input,form.grid select{padding:8px 10px;border:1px solid var(--line);b
 .pill.bestellt{color:var(--warn)} .pill.eingang{color:var(--ok)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:.9rem}
 .pill.reif{color:var(--ok)} .pill.bald{color:var(--warn)} .pill.ueber{color:var(--rot)} .pill.lagern{color:var(--muted)}
+.pill.offen-gut{color:var(--ok)} .pill.offen-bald{color:var(--warn)} .pill.offen-alt{color:var(--rot)}
+.offen-k{cursor:default;border-color:var(--accent-soft)}
 .est{font-size:.72rem;color:var(--muted);margin-left:6px}
 .imp-item{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .imp-item label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--fg);font-weight:500}
@@ -255,3 +257,15 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .bt-sub{font-size:.75rem}
 .bt tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--accent)}
 .bt th:first-child,.bt td:first-child{padding-left:0}.bt th:last-child,.bt td:last-child{padding-right:0}
+/* Suche: groß und gut sichtbar, mit Lupe */
+.suche-box{position:relative;margin-bottom:12px}
+.suche-box::before{content:"";position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);pointer-events:none;background:var(--muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E") center/contain no-repeat}
+.suche{width:100%;box-sizing:border-box;padding:13px 14px 13px 42px;font-size:17px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.suche:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+/* Aromen aus dem Set */
+.aromen{display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.aroma-chips{display:flex;flex-wrap:wrap;gap:6px}
+.aroma{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:99px;padding:5px 10px 5px 5px;font-size:.85rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.aroma-nr{font:500 .72rem "JetBrains Mono",monospace;background:var(--surface-2);border-radius:99px;min-width:22px;padding:2px 4px;text-align:center;color:var(--muted)}
+.aroma[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.aroma[aria-pressed="true"] .aroma-nr{background:var(--accent);color:var(--accent-fg)}
