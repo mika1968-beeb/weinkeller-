@@ -849,7 +849,16 @@ function renderHeute(v){
   }
   box.append(h("div",{class:"suche-box",style:"margin:0"},inp),chips,res);
   const ob=offenBlock(); if(ob) box.prepend(ob);
-  v.append(box); draw();
+  /* Weinsuche ganz oben: Treffer ersetzen die Vorschläge, solange etwas eingetippt ist */
+  const wq=h("input",{type:"search",id:"heute-wein",class:"suche",placeholder:"Wein im Keller suchen …","aria-label":"Wein im Keller suchen",value:S.heuteWein||"",oninput:e=>{S.heuteWein=e.target.value;zeig();}});
+  const treffer=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
+  function zeig(){
+    const ts=terms(S.heuteWein); treffer.replaceChildren(); box.hidden=!!ts.length; if(!ts.length) return;
+    const g=groupByWine(imLager().concat(offen())).filter(({w})=>ts.some(t=>haystack(w).includes(" "+t)));
+    if(!g.length){ treffer.append(h("div",{class:"empty"},"Dazu liegt nichts im Keller.")); return; }
+    treffer.append(h("h3",{style:"margin:0"},g.length+(g.length===1?" Wein gefunden":" Weine gefunden")),...g.slice(0,30).map(x=>vorschlagKarte({...x,why:[]})));
+  }
+  v.append(h("div",{class:"suche-box"},wq),treffer,box); draw(); zeig();
 }
 
 /* ---------- Nachkaufliste ---------- */
