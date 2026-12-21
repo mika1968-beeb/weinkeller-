@@ -271,7 +271,7 @@ function renderStats(){
   const st = document.getElementById("stats"); st.replaceChildren();
   if (needsLogin()) return;
   if (S.loaded.f){
-    st.append(h("span",{},h("b",{},lager.length)," Flaschen"), h("span",{},"davon ",h("b",{},off.length)," in der Kiste"), geoeffnet().length?h("span",{},h("b",{},geoeffnet().length)," offen"):null, h("span",{},h("b",{},dr.length)," getrunken"), h("span",{},h("b",{},lager.filter(f=>["bald","ueber"].includes(reife(wein(f))?.[0])).length)," bald trinken"), h("span",{},"Wert ",h("b",{},eur(wert))), syncBadge());
+    st.append(h("span",{},h("b",{},lager.length)," Flaschen"), h("span",{},"davon ",h("b",{},off.length)," in der Kiste"), ...(geoeffnet().length?[h("span",{},h("b",{},geoeffnet().length)," offen")]:[]), h("span",{},h("b",{},dr.length)," getrunken"), h("span",{},h("b",{},lager.filter(f=>["bald","ueber"].includes(reife(wein(f))?.[0])).length)," bald trinken"), h("span",{},"Wert ",h("b",{},eur(wert))), syncBadge());
   } else st.append(h("span",{}, S.err || "Bestand wird geladen …"));
 }
 const needsLogin = () => S.loaded.f && Store.cloudConfigured && Store.mode!=="lokal" && !Store.user;
@@ -383,15 +383,16 @@ function groupByWine(list){
 }
 
 function renderListe(v){
-  const search = h("input",{type:"search",id:"q",placeholder:"Suchen: Weingut, Wein, Rebsorte, Region …",value:S.q,oninput:e=>{S.q=e.target.value;drawList();}});
+  const search = h("input",{type:"search",id:"q",class:"suche",placeholder:"Wein suchen: Weingut, Rebsorte, Region …","aria-label":"Wein suchen",value:S.q,oninput:e=>{S.q=e.target.value;drawList();}});
   const filters = h("div",{class:"toolbar"},[["","Alle"],...Object.entries(ART)].map(([k,l])=>h("button",{class:"filter","aria-pressed":String(S.art===k),onclick:()=>{S.art=k;render();}},l)),h("button",{class:"filter","aria-pressed":String(!!S.bald),onclick:()=>{S.bald=!S.bald;render();}},"Bald trinken"),h("button",{class:"filter","aria-pressed":String(!!S.res),onclick:()=>{S.res=S.res?"":"*";render();}},"Reserviert"));
   const al = anlaesse(), resAlle = groupByWine(imLager().concat(offen())).filter(({w})=>freigabe(w)==="reserviert");
   const resFilter = S.res ? h("div",{class:"toolbar"},
     [["*","Alle reservierten",resAlle.length],...al.map(([a,n])=>[a,a,n]),...(resAlle.some(({w})=>!reserviertFuer(w))&&al.length?[["-","ohne Anlass",resAlle.filter(({w})=>!reserviertFuer(w)).length]]:[])]
       .map(([k,l,n])=>h("button",{class:"filter","aria-pressed":String(S.res===k),onclick:()=>{S.res=k;render();}},l+" ("+n+")"))) : null;
   const listBox = h("div");
+  v.append(h("div",{class:"suche-box"},search));
   v.append(statistikPanel(true));
-  v.append(h("div",{style:"display:flex;flex-direction:column;gap:10px"},h("div",{class:"toolbar"},search),filters,resFilter,listBox));
+  v.append(h("div",{style:"display:flex;flex-direction:column;gap:10px"},filters,resFilter,listBox));
   function drawList(){
     const ts = terms(S.q);
     const groups = groupByWine(imLager().concat(offen())).filter(({w})=>(!S.art||w.art===S.art)&&(!S.bald||["bald","ueber","gereift"].includes(reife(w)?.[0]))&&(!S.res||(freigabe(w)==="reserviert"&&(S.res==="*"||(S.res==="-"?!reserviertFuer(w):reserviertFuer(w)===S.res))))&&(!ts.length||ts.some(t=>haystack(w).includes(" "+t))));
@@ -819,10 +820,10 @@ function vorschlaege(anlass, text){
 }
 function renderHeute(v){
   const box=h("div",{style:"display:flex;flex-direction:column;gap:14px"});
-  box.append(h("h2",{},"Was trinke ich heute?"),h("p",{class:"muted",style:"margin:0"},"Wähl aus, was es gibt, oder beschreib es kurz. Vorschläge kommen nur aus Flaschen, die gerade im Keller liegen. Was bald getrunken werden sollte, steht weiter oben."));
+  box.append(h("h2",{},"Was trinke ich heute?"),h("p",{class:"muted",style:"margin:0"},"Beschreib kurz, was es gibt, oder tipp auf eine Auswahl. Vorschläge kommen nur aus Flaschen, die gerade im Keller liegen."));
   const chips=h("div",{class:"toolbar"});
   const draw=()=>{ chips.replaceChildren(...ANLAESSE.map(g=>h("button",{class:"filter","aria-pressed":String(S.anlass===g.id),onclick:()=>{S.anlass=S.anlass===g.id?null:g.id;draw();}},g.l))); out(); };
-  const inp=h("input",{type:"search",id:"heute-q",placeholder:"z. B. Lamm mit Rosmarin",value:S.heuteQ||"",oninput:e=>{S.heuteQ=e.target.value;out();},style:"flex:1 1 220px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg)"});
+  const inp=h("input",{type:"search",id:"heute-q",class:"suche",placeholder:"Was gibt es? z. B. Lamm mit Rosmarin","aria-label":"Was gibt es zu essen?",value:S.heuteQ||"",oninput:e=>{S.heuteQ=e.target.value;out();}});
   const res=h("div",{style:"display:flex;flex-direction:column;gap:10px"});
   function out(){
     res.replaceChildren();
@@ -846,7 +847,7 @@ function renderHeute(v){
       x.why.length?h("div",{class:"muted",style:"font-size:.85rem"},x.why.slice(0,2).join(" ")):null,
       h("div",{class:"vk-codes"},h("span",{class:"muted",style:"font-size:.8rem"},"Liegt in "),codes.slice(0,4).map(c=>h("span",{class:"code vk-code"},c)),codes.length>4?h("span",{class:"muted"},"+"+(codes.length-4)):null));
   }
-  box.append(chips,h("div",{class:"toolbar"},inp),res);
+  box.append(h("div",{class:"suche-box",style:"margin:0"},inp),chips,res);
   const ob=offenBlock(); if(ob) box.prepend(ob);
   v.append(box); draw();
 }
