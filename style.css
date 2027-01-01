@@ -269,3 +269,12 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .aroma-nr{font:500 .72rem "JetBrains Mono",monospace;background:var(--surface-2);border-radius:99px;min-width:22px;padding:2px 4px;text-align:center;color:var(--muted)}
 .aroma[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
 .aroma[aria-pressed="true"] .aroma-nr{background:var(--accent);color:var(--accent-fg)}
+.seg-b.reserviert[aria-pressed="true"]{background:var(--accent-soft)}
+/* Reservieren: Anzahl und Plätze wählen */
+.res-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.res-feld{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font-size:16px;width:100%;box-sizing:border-box}
+.res-zahl{display:flex;align-items:center;gap:14px}
+.res-zahl .btn{min-width:44px;min-height:44px;font-size:1.15rem}
+.res-zahl .btn:disabled{opacity:.35}
+.res-wahl{cursor:pointer;justify-content:flex-start;min-height:44px;box-sizing:border-box}
+.res-wahl input{width:20px;height:20px;accent-color:var(--accent);margin:0}
