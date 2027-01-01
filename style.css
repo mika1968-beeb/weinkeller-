@@ -281,6 +281,9 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .fl-gross{width:100%;height:min(46vh,340px);border-radius:14px}.fl-gross .fl-svg{height:78%}.fl-gross.frei img{padding:16px}.fl-gross.foto img{object-fit:contain}
 .bildfeld{display:flex;flex-direction:column;gap:8px}.bildfeld.laedt{opacity:.55;pointer-events:none}
 .bild-knoepfe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.linkbtn{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-decoration:none;text-align:left;overflow-wrap:anywhere}
+.linkbtn .dl{color:var(--muted);font-size:.82rem;font-weight:400}
 .versteckt{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .seg-b.reserviert[aria-pressed="true"]{background:var(--accent-soft)}
 /* Reservieren: Anzahl und Plätze wählen */
