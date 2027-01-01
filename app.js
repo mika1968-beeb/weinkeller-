@@ -674,7 +674,7 @@ function bildFeld(wid){
     try{
       const alt=S.weine[wid]?.bild, name=await Bilder.neu(wid,datei);
       await db.doc("weine/"+wid).update({bild:name}); if(alt) Bilder.weg(alt);
-      Bilder.abgleich(); S.weine=Store.data.weine; zeichne(); toast("Flaschenbild gespeichert");
+      Bilder.abgleich(); S.weine=Store.data.weine; zeichne(); render(); toast("Flaschenbild gespeichert");
     }catch(e){ toast(e?.message==="ablage"?"Auf dem Gerät ist kein Platz für das Bild.":"Dieses Bild lässt sich nicht lesen. Nimm bitte ein anderes."); }
     feld.classList.remove("laedt");
   };
@@ -690,7 +690,7 @@ function bildFeld(wid){
     feld.replaceChildren(flascheBild(w,"gross"), h("div",{class:"bild-knoepfe"}, datei,
       h("button",{type:"button",class:"btn small",onclick:()=>datei.click()},w.bild?"Anderes Foto":"Foto hinzufügen"),
       navigator.clipboard?.read?h("button",{type:"button",class:"btn small",onclick:einfuegen},"Kopiertes einfügen"):null,
-      w.bild?h("button",{type:"button",class:"btn small",onclick:e=>zweimal(e.currentTarget,"Wirklich entfernen?",async()=>{ const alt=S.weine[wid]?.bild; await db.doc("weine/"+wid).update({bild:null}); if(alt) Bilder.weg(alt); S.weine=Store.data.weine; zeichne(); toast("Flaschenbild entfernt"); })},"Entfernen"):null));
+      w.bild?h("button",{type:"button",class:"btn small",onclick:e=>zweimal(e.currentTarget,"Wirklich entfernen?",async()=>{ const alt=S.weine[wid]?.bild; await db.doc("weine/"+wid).update({bild:null}); if(alt) Bilder.weg(alt); S.weine=Store.data.weine; zeichne(); render(); toast("Flaschenbild entfernt"); })},"Entfernen"):null));
   }
   zeichne(); return feld;
 }
