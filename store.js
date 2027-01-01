@@ -18,7 +18,7 @@ const Store = (() => {
   let mode = lsGet(LS_MODE, null); // "cloud" | "lokal" | null (noch nicht gewählt)
 
   function persist() { lsSet(LS_DATA, data); lsSet(LS_QUEUE, queue); }
-  function emit() { status.pending = queue.length; persist(); listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
+  function emit() { const b = typeof Bilder === "undefined" ? null : Bilder; status.pending = queue.length + (b?.wartend || 0); status.bild = b?.fehler || null; persist(); listeners.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
 
   function enqueue(t, id, row) {
     queue = queue.filter(q => !(q.t === t && q.id === id));
@@ -78,7 +78,7 @@ const Store = (() => {
       }
       // Noch nicht hochgeladene lokale Änderungen behalten
       for (const q of queue) { if (q.data) fresh[q.t][q.id] = q.data; else delete fresh[q.t][q.id]; }
-      data = fresh; status.error = null; status.lastSync = Date.now(); emit();
+      data = fresh; status.error = null; status.lastSync = Date.now(); emit(); Bilder.abgleich();
     } catch (e) { console.error(e); status.error = "Konnte nicht mit der Datenbank abgleichen" + (e?.message ? " (" + e.message + (e.code ? ", " + e.code : "") + ")" : "") + "."; emit(); }
   }
   const schedulePull = () => { clearTimeout(pullTimer); pullTimer = setTimeout(pull, 600); };
@@ -157,7 +157,7 @@ const Store = (() => {
       if (error) throw error; mode = "cloud"; lsSet(LS_MODE, mode);
       return !d.session; // true = E-Mail bestätigen
     },
-    async signOut() { await sb?.auth.signOut(); user = null; member = null; members = []; roles = {}; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
+    async signOut() { await sb?.auth.signOut(); Bilder.leeren(); user = null; member = null; members = []; roles = {}; data = { orte: {}, weine: {}, flaschen: {} }; queue = []; mode = null; lsSet(LS_MODE, null); emit(); },
     /* Gesamten Bestand ersetzen/ergänzen (Sicherung einspielen) */
     importAll(dump) {
       for (const t of TABLES) for (const [id, v] of Object.entries(dump[t] || {})) {
@@ -166,6 +166,7 @@ const Store = (() => {
       emit(); flush();
     },
     exportAll() { return { version: 1, exportiert: new Date().toISOString(), orte: data.orte, weine: data.weine, flaschen: data.flaschen }; },
+    touch() { emit(); },
     syncNow() { flush(); pull(); },
   };
 })();
