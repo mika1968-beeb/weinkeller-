@@ -680,7 +680,7 @@ function linkVon(w, feld, von){
 }
 function linkKnoepfe(w){
   const gut=linkVon(w,"weingutUrl",erzeuger), laden=linkVon(w,"haendlerUrl",x=>x.haendler);
-  const k=(url,titel,name)=>url?h("a",{class:"btn linkbtn",href:url,target:"_blank",rel:"noopener noreferrer"},h("span",{class:"dl"},titel+" ↗"),h("span",{},name||new URL(url).hostname.replace(/^www\./,""))):null;
+  const k=(url,titel,name)=>url?h("a",{class:"btn zielbtn",href:url,target:"_blank",rel:"noopener noreferrer"},h("span",{class:"dl"},titel+" ↗"),h("span",{},name||new URL(url).hostname.replace(/^www\./,""))):null;
   return gut||laden?h("div",{class:"links"},k(gut,"Weingut",erzeuger(w)),k(laden,"Bezugsquelle",w.haendler)):null;
 }
 function bildFeld(wid){
