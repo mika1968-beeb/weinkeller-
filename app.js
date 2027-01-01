@@ -298,7 +298,7 @@ function syncBadge(){
   const st = Store.status;
   if (Store.mode==="lokal") return h("span",{class:"sync lokal",title:"Nur auf diesem Gerät gespeichert"},"nur lokal");
   if (!st.online) return h("span",{class:"sync off"},"offline"+(st.pending?" · "+st.pending+" wartet":""));
-  if (st.error) return h("span",{class:"sync err",title:st.error},"Abgleich gestört");
+  if (st.error||st.bild) return h("span",{class:"sync err",title:st.error||st.bild},"Abgleich gestört");
   if (st.pending) return h("span",{class:"sync wait"},"speichert …");
   return h("span",{class:"sync ok"},"synchron");
 }
@@ -441,6 +441,7 @@ function renderListe(v){
     for (const {wid,w,fs} of groups){
       const ein = fs.filter(f=>f.status!=="eingelagert").length;
       l.append(h("button",{class:"wrow",onclick:()=>openWine(wid)},
+        flascheBild(w),
         h("div",{class:"wrow-t"},
           erzeuger(w)?h("div",{class:"wrow-erz"},erzeuger(w)):null,
           h("div",{class:"wrow-name"},weinname(w)+(w.jahrgang?" "+w.jahrgang:"")),
@@ -525,7 +526,7 @@ function renderGetrunken(v){
   if (!dr.length){ v.append(h("div",{class:"empty"},"Noch nichts getrunken. So geht es: Tipp im Lager auf die Flasche und dann auf „Öffnen“. Sie steht dann unter „Gerade offen“. Wenn sie leer ist, tippst du auf „Leer & bewerten“, vergibst Sterne und schreibst eine Notiz. Die Flasche erscheint dann hier, und du kannst die Bewertung jederzeit ändern.")); return; }
   const l = h("div",{class:"list"});
   for (const f of dr){ const w = wein(f);
-    l.append(h("button",{class:"row",onclick:()=>openSheet(f.id)},h("i",{class:"dot c-"+w.art}),h("div",{class:"t"},h("div",{class:"n"},w.name+" "+jg(w)),h("div",{class:"s"},"aus "+(f.zuletzt||"–"),f.bewertung?h("span",{style:"color:var(--warn);margin-left:8px"},stars(f.bewertung)):null),f.essen?h("div",{class:"s"},"zu "+f.essen):null,aromenText(f)?h("div",{class:"s"},aromenText(f)):null,f.notiz?h("div",{class:"s",style:"font-style:italic"},"„"+f.notiz.slice(0,120)+(f.notiz.length>120?"…":"")+"“"):null),h("span",{class:"muted"},f.getrunkenAm?new Date(f.getrunkenAm).toLocaleDateString("de-DE"):""))); }
+    l.append(h("button",{class:"row",onclick:()=>openSheet(f.id)},flascheBild(w,"klein"),h("div",{class:"t"},h("div",{class:"n"},w.name+" "+jg(w)),h("div",{class:"s"},"aus "+(f.zuletzt||"–"),f.bewertung?h("span",{style:"color:var(--warn);margin-left:8px"},stars(f.bewertung)):null),f.essen?h("div",{class:"s"},"zu "+f.essen):null,aromenText(f)?h("div",{class:"s"},aromenText(f)):null,f.notiz?h("div",{class:"s",style:"font-style:italic"},"„"+f.notiz.slice(0,120)+(f.notiz.length>120?"…":"")+"“"):null),h("span",{class:"muted"},f.getrunkenAm?new Date(f.getrunkenAm).toLocaleDateString("de-DE"):""))); }
   v.append(l);
   if (istVerwalter()) v.append(h("div",{class:"toolbar",style:"margin-top:14px;align-items:center"},h("button",{class:"btn",onclick:()=>openAufraeumen()},"Liste aufräumen"),h("span",{class:"muted"},"Einzelne Flasche: antippen und „Löschen“")));
 }
@@ -595,6 +596,7 @@ function openWine(wid){
   const grp=(...rows)=>{const r=rows.filter(Boolean);return r.length?h("div",{class:"dgroup"},r):null;};
   const lx=lexFor(w);
   const content=h("div",{style:"display:flex;flex-direction:column;gap:12px"},
+    bildFeld(wid),
     grp(row("Erzeuger",erzeuger(w)),row("Wein",weinname(w)),row("Jahrgang",w.jahrgang?String(w.jahrgang):"ohne Jahrgang")),
     istVerwalter()?freigabeWahl(wid,()=>{close();openWine(wid);}):(freigabe(w)?grp(row("Freigabe",FREIGABE_LANG[freigabe(w)],h("span",{style:"margin-left:8px"},marke(w)))):null),
     grp(row("Land",w.land,flagge(w.land)?h("span",{class:"flag",style:"margin-left:8px"},flagge(w.land)):null),row("Region",w.region),row("Rebsorte",w.rebsorte)),
@@ -617,6 +619,52 @@ function openWine(wid){
       w.nachkaufen&&!w.nachkaufen.erledigt?h("button",{class:"btn",onclick:async()=>{await db.doc("weine/"+wid).update({nachkaufen:null});toast("Von der Nachkaufliste genommen");close();openWine(wid);}},"Von Nachkaufliste nehmen"):h("button",{class:"btn",onclick:async()=>{await merkeNachkauf(wid,false);toast("Auf der Nachkaufliste");close();openWine(wid);}},"Nachkaufen"),
       h("button",{class:"btn",onclick:()=>close()},"Schließen")));
   const close=modal(erzeuger(w)?erzeuger(w)+" "+weinname(w):w.name, content);
+}
+/* Flaschenbild: eigenes Foto, sonst eine gezeichnete Flasche in der passenden Form */
+const UMRISS = {
+  bordeaux:"M17 2h6v25c0 7 9 8 9 19v68q0 4-4 4H12q-4 0-4-4V46c0-11 9-12 9-19z",
+  schlegel:"M17.5 2h5v20c0 14 8.5 22 8.5 38v54q0 4-4 4H13q-4 0-4-4V60c0-16 8.5-24 8.5-38z",
+  burgund:"M17 2h6v22c0 13 11 20 11 36v54q0 4-4 4H10q-4 0-4-4V60c0-16 11-23 11-36z",
+  sekt:"M16.5 2h7v20c0 14 11.5 20 11.5 38v53q0 5-5 5H10q-5 0-5-5V60c0-18 11.5-24 11.5-38z"};
+function flascheGezeichnet(w){
+  const f=form(w), d=UMRISS[f]||UMRISS.bordeaux, t=document.createElement("template");
+  t.innerHTML='<svg class="fl-svg" viewBox="0 0 40 120" aria-hidden="true"><path class="fl-glas" d="'+d+'"/><path class="fl-kapsel" d="M'+(f==="sekt"?"16.5 2h7v22h-7z":"17 2h6v15h-6z")+'"/><rect class="fl-etikett" x="'+(f==="burgund"||f==="sekt"?8:10)+'" y="66" width="'+(f==="burgund"||f==="sekt"?24:20)+'" height="30" rx="1"/><path class="fl-linie" d="M14 75h12M16 81h8"/></svg>';
+  return t.content.firstChild;
+}
+function flascheBild(w, art){
+  const box=h("div",{class:"fl fl-"+(ART[w.art]?w.art:"rot")+(art?" fl-"+art:"")});
+  const zeigen=u=>{ box.classList.add(Bilder.freigestellt(w.bild)?"frei":"foto"); box.replaceChildren(h("img",{src:u,alt:art==="gross"?"Flasche "+w.name:"",draggable:"false"})); };
+  const da=w.bild&&Bilder.sofort(w.bild);
+  if (da) zeigen(da); else { box.append(flascheGezeichnet(w)); if (w.bild) Bilder.laden(w.bild).then(u=>{ if(u) zeigen(u); }); }
+  return box;
+}
+function bildFeld(wid){
+  const feld=h("div",{class:"bildfeld"});
+  const setze=async datei=>{
+    if (!datei) return;
+    feld.classList.add("laedt");
+    try{
+      const alt=S.weine[wid]?.bild, name=await Bilder.neu(wid,datei);
+      await db.doc("weine/"+wid).update({bild:name}); if(alt) Bilder.weg(alt);
+      Bilder.abgleich(); S.weine=Store.data.weine; zeichne(); toast("Flaschenbild gespeichert");
+    }catch(e){ toast(e?.message==="ablage"?"Auf dem Gerät ist kein Platz für das Bild.":"Dieses Bild lässt sich nicht lesen. Nimm bitte ein anderes."); }
+    feld.classList.remove("laedt");
+  };
+  const einfuegen=async()=>{
+    try{
+      for (const it of await navigator.clipboard.read()){ const t=it.types.find(x=>x.startsWith("image/")); if(t){ await setze(await it.getType(t)); return; } }
+      toast("Es ist kein Bild kopiert.");
+    }catch(e){ toast("Einfügen hat nicht geklappt. Sichere das Bild und wähl es über „Foto“ aus."); }
+  };
+  function zeichne(){
+    const w=S.weine[wid]||{};
+    const datei=h("input",{type:"file",accept:"image/*",class:"versteckt","aria-label":"Foto der Flasche wählen",onchange:e=>setze(e.target.files[0])});
+    feld.replaceChildren(flascheBild(w,"gross"), h("div",{class:"bild-knoepfe"}, datei,
+      h("button",{type:"button",class:"btn small",onclick:()=>datei.click()},w.bild?"Anderes Foto":"Foto hinzufügen"),
+      navigator.clipboard?.read?h("button",{type:"button",class:"btn small",onclick:einfuegen},"Kopiertes einfügen"):null,
+      w.bild?h("button",{type:"button",class:"btn small",onclick:e=>zweimal(e.currentTarget,"Wirklich entfernen?",async()=>{ const alt=S.weine[wid]?.bild; await db.doc("weine/"+wid).update({bild:null}); if(alt) Bilder.weg(alt); S.weine=Store.data.weine; zeichne(); toast("Flaschenbild entfernt"); })},"Entfernen"):null));
+  }
+  zeichne(); return feld;
 }
 function freigabeWahl(wid, after){
   const w=S.weine[wid]||{}, cur=freigabe(w);
@@ -1181,7 +1229,7 @@ function renderMehr(v){
   const konto=h("section",{class:"panel"},h("h2",{},"Konto & Abgleich"));
   if (Store.user){
     konto.append(h("p",{style:"margin:0"},"Angemeldet als ",h("b",{},Store.user.email)),
-      h("p",{class:"muted",style:"margin:0"}, st.error?st.error:st.pending?st.pending+" Änderungen warten auf den Abgleich.":"Alles ist gespeichert."+(st.lastSync?" Zuletzt abgeglichen: "+new Date(st.lastSync).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr.":"")),
+      h("p",{class:"muted",style:"margin:0"}, (st.error||st.bild)?(st.error||st.bild):st.pending?st.pending+" Änderungen warten auf den Abgleich.":"Alles ist gespeichert."+(st.lastSync?" Zuletzt abgeglichen: "+new Date(st.lastSync).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr.":"")),
       h("div",{class:"actions"},h("button",{class:"btn",onclick:()=>{Store.syncNow();toast("Abgleich läuft");}},"Jetzt abgleichen"),h("button",{class:"btn",onclick:async()=>{ if(Store.status.pending&&!confirm("Es gibt noch nicht abgeglichene Änderungen. Trotzdem abmelden?")) return; await Store.signOut(); render(); }},"Abmelden")));
   } else if (Store.cloudConfigured){
     konto.append(h("p",{class:"muted",style:"margin:0"},"Du nutzt den Weinkeller gerade nur auf diesem Gerät."),h("div",{class:"actions"},h("button",{class:"btn primary",onclick:async()=>{await Store.signOut();render();}},"Anmelden")));
@@ -1208,7 +1256,7 @@ function renderMehr(v){
     }},"Sicherung einspielen")));
   box.append(backup);
   box.append(h("section",{class:"panel"},h("h2",{},"Als App installieren"),h("p",{class:"muted",style:"margin:0"},"iPhone: In Safari auf das Teilen-Symbol tippen und „Zum Home-Bildschirm“ wählen. Danach startet der Weinkeller wie eine App, im Vollbild und auch ohne Netz.")));
-  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 16")));
+  box.append(h("footer",{class:"signatur"},h("span",{class:"sig-made"},"Made by Mika"),h("span",{class:"muted"},"App-Version 17")));
   v.append(box);
 }
 
