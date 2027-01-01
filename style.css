@@ -282,3 +282,12 @@ body{margin:0;-webkit-tap-highlight-color:transparent}
 .bildfeld{display:flex;flex-direction:column;gap:8px}.bildfeld.laedt{opacity:.55;pointer-events:none}
 .bild-knoepfe{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .versteckt{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.seg-b.reserviert[aria-pressed="true"]{background:var(--accent-soft)}
+/* Reservieren: Anzahl und Plätze wählen */
+.res-zeile{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.res-feld{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--fg);font-size:16px;width:100%;box-sizing:border-box}
+.res-zahl{display:flex;align-items:center;gap:14px}
+.res-zahl .btn{min-width:44px;min-height:44px;font-size:1.15rem}
+.res-zahl .btn:disabled{opacity:.35}
+.res-wahl{cursor:pointer;justify-content:flex-start;min-height:44px;box-sizing:border-box}
+.res-wahl input{width:20px;height:20px;accent-color:var(--accent);margin:0}
